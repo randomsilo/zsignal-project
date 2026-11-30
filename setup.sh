@@ -78,6 +78,28 @@ else
 fi
 echo
 
+echo "== Fonts (only on boxes whose browser shows zsignal-web) =="
+# The UI's monospace fonts cover Latin/Cyrillic only. Arabic, Hebrew,
+# Devanagari, Ethiopic, Thai, Khmer and Myanmar text needs Noto; Korean
+# needs the CJK set. Without them those messages render as empty boxes.
+if command -v fc-list >/dev/null 2>&1; then
+    if fc-list | grep -qi "Noto Sans Ethiopic"; then
+        ok "Noto fonts (Arabic/Ethiopic/Thai/Khmer/Myanmar/...)"
+    else
+        missing "Noto fonts for non-Latin scripts"
+        MISSING_PKGS+=("fonts-noto-core")
+    fi
+    if fc-list | grep -qi "Noto Sans CJK"; then
+        ok "Noto CJK fonts (Korean)"
+    else
+        missing "Noto CJK fonts (Korean)"
+        MISSING_PKGS+=("fonts-noto-cjk")
+    fi
+else
+    echo "[SKIP]    fc-list not found -- no desktop fonts on this box"
+fi
+echo
+
 echo "== Group membership (log out and back in after any usermod) =="
 for grp in docker dialout audio; do
     if groups "$USER" 2>/dev/null | grep -qw "$grp"; then

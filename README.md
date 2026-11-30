@@ -2,6 +2,12 @@
 
 An audio-tone data protocol for sending binary/hex payloads over analog FM voice radio (handheld transceivers) using simultaneous multi-tone "chords" in the 1000–3000 Hz band, with built-in per-bit error detection.
 
+**Mission:** a neighborhood's own emergency communication network after a
+disaster -- an Overwatch (command and control) station plus police, fire,
+aid-station and checkpoint stations, each an analog handheld + laptop
+running `zsignal-web`. See [`NETWORK.md`](NETWORK.md) for the station roles,
+channel plan and message format in the field.
+
 ## Concept
 
 Standard digital radio protocols (DMR, P25) rely on vocoders tuned for speech, which destroy arbitrary tone patterns. zsignal instead treats the radio as a pure analog audio pipe — same principle as DTMF or paging tones (POCSAG/FLEX) — and encodes data as combinations of simultaneous audio tones within the voice passband (~300–3000 Hz) that any analog FM handheld can pass.

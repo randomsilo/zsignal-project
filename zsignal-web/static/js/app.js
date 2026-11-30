@@ -21,11 +21,13 @@ function setupNav() {
 // ---- Helpers ----------------------------------------------------------------
 
 function fmtTime(ts) {
-  return new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+  var d = new Date(ts * 1000);
+  try { return d.toLocaleTimeString(currentLocale, { hour12: false }); }
+  catch (e) { return d.toLocaleTimeString([], { hour12: false }); }
 }
 
 function escapeHtml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function getJson(url) {
@@ -40,24 +42,111 @@ function postJson(url, body) {
   }).then(function (r) { return r.json(); });
 }
 
-function mySender() {
-  return ($("#sc-sender").value || "").trim().toUpperCase();
+function normCall(s) { return (s || "").trim().replace(/\s+/g, " ").toUpperCase(); }
+
+// "KJ5EZH /HOME" -> "KJ5EZH"
+function baseCall(s) { return normCall(s).split(/[\s\/]+/)[0] || ""; }
+
+function myCall() { return normCall($("#sc-from").value); }
+
+// A message is for us if it's to CQ, to our full From ("WSAR737 /TANGO1"),
+// or to our bare callsign ("WSAR737"). "WSAR737 /TANGO2" is someone else.
+function addressedToMe(to) {
+  var me = myCall(), dest = normCall(to);
+  return dest === "CQ" || dest === me || (dest === baseCall(me) && dest.indexOf("/") < 0);
 }
 
-// ---- Station message wire format -------------------------------------------
-// "SENDER>RECEIVER:MESSAGE" (one zsignal text payload carrying all three
-// fields; RECEIVER may be "CQ" for all stations).
+// ---- Message wire format ------------------------------------------------------
+// One CSV record (RFC 4180), five fields:
+//
+//   From,To,Optional,Structure,Message
+//   KJ5EZH /HOME,WSAR737 /TANGO1,,Neighborhood|Checkpoints|Main Road,This is a test
+//
+// Fields are quoted only when they have to be (a comma, quote or newline in
+// them), since every byte costs airtime. Structure is a "|"-separated path.
+// Older stations sent "SENDER>RECEIVER:MESSAGE"; those still parse, with no
+// Optional or Structure. Anything else is shown as raw text.
 
-function parseStationMessage(text) {
+var FIELDS = ["from", "to", "optional", "structure", "message"];
+
+function csvField(s) {
+  s = String(s == null ? "" : s);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function encodeMessage(m) {
+  return FIELDS.map(function (f) { return csvField(m[f]); }).join(",");
+}
+
+// Parse one CSV record; null on an unterminated quote.
+function parseCsvRecord(s) {
+  var fields = [], cur = "", i = 0, inQ = false;
+  while (i < s.length) {
+    var c = s[i];
+    if (inQ) {
+      if (c === '"') {
+        if (s[i + 1] === '"') { cur += '"'; i += 2; continue; }
+        inQ = false; i++; continue;
+      }
+      cur += c; i++; continue;
+    }
+    if (c === '"' && cur === "") { inQ = true; i++; continue; }
+    if (c === ",") { fields.push(cur); cur = ""; i++; continue; }
+    cur += c; i++;
+  }
+  if (inQ) return null;
+  fields.push(cur);
+  return fields;
+}
+
+function normPath(s) {
+  return String(s || "").split("|").map(function (p) { return p.trim(); })
+    .filter(function (p) { return p; }).join("|");
+}
+
+function parseMessage(text) {
+  var f = parseCsvRecord(text);
+  if (f && f.length >= 5) {
+    // A sender that didn't quote a comma in the message: keep the rest whole.
+    return { format: "csv", from: f[0], to: f[1], optional: f[2],
+             structure: normPath(f[3]), message: f.slice(4).join(",") };
+  }
   var gt = text.indexOf(">");
-  if (gt < 0) return null;
-  var sender = text.slice(0, gt);
-  var rest = text.slice(gt + 1);
-  var colon = rest.indexOf(":");
-  if (colon < 0) return null;
-  var receiver = rest.slice(0, colon);
-  if (!sender || !receiver) return null;
-  return { sender: sender, receiver: receiver, message: rest.slice(colon + 1) };
+  if (gt > 0) {
+    var rest = text.slice(gt + 1), colon = rest.indexOf(":");
+    if (colon > 0) {
+      return { format: "legacy", from: text.slice(0, gt), to: rest.slice(0, colon),
+               optional: "", structure: "", message: rest.slice(colon + 1) };
+    }
+  }
+  return null;
+}
+
+// ---- Airtime estimate -------------------------------------------------------
+// Mirrors zsignal's framing: 300 ms lead + 200 ms trail silence, 6 preamble
+// chords, a data chord per byte with a spacer between bytes, an end chord,
+// 30 ms per chord -- plus the PTT lead/tail delays. live_listen.py gives up
+// on a segment after 30 s, so warn well before that.
+
+var CHORD_S = 0.03, MAX_AIR_S = 25;
+var pttDelays = 1.0;
+
+function utf8Length(s) {
+  try { return new TextEncoder().encode(s).length; }
+  catch (e) { return unescape(encodeURIComponent(s)).length; }
+}
+
+function airtimeSeconds(nBytes) {
+  return 0.5 + CHORD_S * (2 * nBytes + 6) + pttDelays;
+}
+
+function updateAirtime() {
+  var payload = encodeMessage(stationFields());
+  var n = utf8Length(payload);
+  var secs = airtimeSeconds(n);
+  var el = $("#sc-airtime");
+  el.textContent = n + " B · ~" + secs.toFixed(1) + " s";
+  el.classList.toggle("warn", secs > MAX_AIR_S);
 }
 
 // ---- Listening state ----------------------------------------------------------
@@ -94,21 +183,23 @@ function toggleListen() {
 }
 
 // ---- Transmit queue -----------------------------------------------------------
-// Every transmission (Transmit button, Echo Mode replies) goes through one
+// Every transmission (Transmit, Promote, Echo Mode replies) goes through one
 // queue so two sends never overlap. Each one stops the receiver, sends, and
 // restarts the receiver if it was on (or if `keepListening` is set), so the
-// transmitter and receiver never fight over the sound card.
+// transmitter and receiver never fight over the sound card. `extra` is stored
+// with the sent-log entry (e.g. promoted_of).
 
 var txChain = Promise.resolve();
 
 function setTxUI(on) { $("#status-tx").hidden = !on; }
 
-function queueTx(text, keepListening) {
+function queueTx(text, keepListening, extra) {
   var job = txChain.then(function () {
     var resume = isListening || keepListening;
+    var body = Object.assign({ text: text }, extra || {});
     setTxUI(true);
     return postJson("/api/listen/stop")
-      .then(function () { return postJson("/api/send", { text: text }); })
+      .then(function () { return postJson("/api/send", body); })
       .then(function (result) {
         var after = resume ? startListening() : (setListeningUI(false), Promise.resolve());
         return after.then(function () { return result; });
@@ -120,13 +211,13 @@ function queueTx(text, keepListening) {
 }
 
 // ---- Echo Mode --------------------------------------------------------------
-// While on, each received message addressed to SENDER (or CQ) is sent back
-// to whoever sent it as "ME>THEM:ECHO: <message>" after a short pause. That
-// includes decodes with flagged ("corrupted") bits: the decoder still picks
-// each bit from the louder tone, so a flag means low confidence, not wrong,
-// and echoing exactly what was heard is the point of a link test.
-// Never echoes our own messages or anything already starting "ECHO: ", so two
-// stations both in Echo Mode can't bounce messages back and forth forever.
+// While on, each received message addressed to us (or CQ) is sent back to
+// whoever sent it, same Optional and Structure, message prefixed "ECHO: ",
+// after a short pause. That includes decodes with flagged ("corrupted") bits:
+// the decoder still picks each bit from the louder tone, so a flag means low
+// confidence, not wrong, and echoing exactly what was heard is the point of a
+// link test. Never echoes our own messages or anything already starting
+// "ECHO: ", so two stations both in Echo Mode can't bounce forever.
 
 var ECHO_PREFIX = "ECHO: ";
 var ECHO_DELAY_MS = 2000;   // give the other station time to drop PTT
@@ -135,8 +226,7 @@ var echoTimers = [];
 
 function setEchoUI(on) {
   echoOn = on;
-  var b = $("#echo-btn");
-  b.setAttribute("aria-pressed", on ? "true" : "false");  // amber when on
+  $("#echo-btn").setAttribute("aria-pressed", on ? "true" : "false");  // amber when on
 }
 
 function toggleEcho() {
@@ -146,10 +236,10 @@ function toggleEcho() {
     setEchoUI(false);
     return;
   }
-  if (!mySender()) {
-    alert("Set SENDER (your callsign) before turning on Echo Mode.");
+  if (!myCall()) {
+    alert("Set FROM (your callsign) before turning on Echo Mode.");
     showScreen("station");
-    $("#sc-sender").focus();
+    $("#sc-from").focus();
     return;
   }
   saveStationFields();
@@ -164,73 +254,238 @@ function toggleEcho() {
 
 function echoReplyFor(e) {
   if (!e.ok) return null;
-  var me = mySender();
   var text = e.result.text;
-  var p = parseStationMessage(text);
+  var p = parseMessage(text);
   if (!p) {
-    // A raw (non-station-format) payload: echo it as-is with the prefix.
+    // A raw (unstructured) payload: echo it as-is with the prefix.
     return text.indexOf(ECHO_PREFIX) === 0 ? null : ECHO_PREFIX + text;
   }
-  var from = p.sender.toUpperCase(), to = p.receiver.toUpperCase();
-  if (from === me) return null;
-  if (to !== me && to !== "CQ") return null;
+  if (normCall(p.from) === myCall()) return null;
+  if (!addressedToMe(p.to)) return null;
   if (p.message.indexOf(ECHO_PREFIX) === 0) return null;
-  return me + ">" + p.sender + ":" + ECHO_PREFIX + p.message;
+  if (p.format === "legacy") return myCall() + ">" + p.from + ":" + ECHO_PREFIX + p.message;
+  return encodeMessage({ from: myCall(), to: p.from, optional: p.optional,
+                         structure: p.structure, message: ECHO_PREFIX + p.message });
 }
 
 function handleEcho(e) {
   if (!echoOn) return;
   var reply = echoReplyFor(e);
   if (!reply) return;
-  var t = setTimeout(function () {
-    echoTimers = echoTimers.filter(function (x) { return x !== t; });
+  var timer = setTimeout(function () {
+    echoTimers = echoTimers.filter(function (x) { return x !== timer; });
     if (!echoOn) return;
     queueTx(reply, true).then(function (r) {
       if (r && r.error) console.warn("echo failed:", r.error);
     });
   }, ECHO_DELAY_MS);
-  echoTimers.push(t);
+  echoTimers.push(timer);
+}
+
+// ---- Overwatch & Promote ----------------------------------------------------
+// Overwatch is the neighborhood's net control. Client stations transmit to
+// Overwatch's receive frequency and listen on its transmit frequency, so they
+// can't hear each other directly; Overwatch PROMOTEs a received message by
+// re-transmitting it unchanged, so every station hears it. See NETWORK.md.
+
+var overwatchOn = false;
+
+function setOverwatchUI(on) {
+  overwatchOn = on;
+  $("#overwatch-btn").setAttribute("aria-pressed", on ? "true" : "false");
+  document.body.classList.toggle("overwatch", on);
+}
+
+function toggleOverwatch() {
+  setOverwatchUI(!overwatchOn);
+  postJson("/api/settings", { overwatch: overwatchOn });
+  lastStationHtml = "";
+  renderAll();
+}
+
+function promote(rxTs) {
+  var item = lastReceived.filter(function (e) { return e.ts === rxTs && e.ok; })[0];
+  if (!item) return;
+  var btn = document.querySelector('.promote-btn[data-ts="' + rxTs + '"]');
+  if (btn) busy(btn, true);
+  queueTx(item.result.text, true, { promoted_of: rxTs }).then(function (r) {
+    if (r && r.error) alert("Promote failed: " + r.error);
+  }).catch(function (err) {
+    alert("Promote failed: " + err.message);
+  }).finally(function () { if (btn) busy(btn, false); });
+}
+
+// ---- Structure tree ---------------------------------------------------------
+// Left of the station screen. "Unfiltered" shows everything; below it, every
+// Structure path seen on a message, as a tree. Selecting a node shows the
+// messages filed at that node or anywhere under it. The tree remembers paths
+// after their messages are cleared from the log; its CLEAR rebuilds it from
+// the messages currently in the log. Kept per browser (localStorage).
+
+var TREE_KEY = "zsignal.treePaths";
+var TREE_SEL_KEY = "zsignal.treeSelected";
+var treePaths = {};
+var treeSelected = "";
+
+function storeGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+
+(function loadTree() {
+  try { JSON.parse(storeGet(TREE_KEY, "[]")).forEach(function (p) { treePaths[p] = true; }); }
+  catch (e) { treePaths = {}; }
+  treeSelected = storeGet(TREE_SEL_KEY, "");
+})();
+
+function saveTree() {
+  storeSet(TREE_KEY, JSON.stringify(Object.keys(treePaths)));
+  storeSet(TREE_SEL_KEY, treeSelected);
+}
+
+function underPath(structure, node) {
+  return !node || structure === node || structure.indexOf(node + "|") === 0;
+}
+
+// Every path plus all of its ancestors ("A|B|C" -> "A", "A|B", "A|B|C").
+function allNodes() {
+  var nodes = {};
+  Object.keys(treePaths).forEach(function (p) {
+    var parts = p.split("|");
+    for (var i = 1; i <= parts.length; i++) nodes[parts.slice(0, i).join("|")] = true;
+  });
+  return Object.keys(nodes).sort(function (a, b) {
+    // Sort segment by segment so children stay right under their parent.
+    var pa = a.split("|"), pb = b.split("|");
+    for (var i = 0; i < Math.min(pa.length, pb.length); i++) {
+      var c = pa[i].localeCompare(pb[i], currentLocale);
+      if (c) return c;
+    }
+    return pa.length - pb.length;
+  });
+}
+
+function nodeExists(path) { return !path || allNodes().indexOf(path) >= 0; }
+
+function selectNode(path) {
+  treeSelected = path;
+  saveTree();
+  // File the next message where you're looking; "Unfiltered" clears it.
+  $("#sc-structure").value = path;
+  saveStationFields();
+  updateAirtime();
+  renderAll();
+}
+
+function rebuildTree(items) {
+  treePaths = {};
+  items.forEach(function (i) { if (i.msg && i.msg.structure) treePaths[i.msg.structure] = true; });
+  if (!nodeExists(treeSelected)) treeSelected = "";
+  saveTree();
+}
+
+var lastTreeHtml = "";
+
+function renderTree(items) {
+  var nodes = allNodes();
+  var counts = {};
+  items.forEach(function (i) {
+    var s = i.msg && i.msg.structure;
+    if (!s) return;
+    nodes.forEach(function (n) { if (underPath(s, n)) counts[n] = (counts[n] || 0) + 1; });
+  });
+  var html = '<button class="tree-node' + (treeSelected ? "" : " is-selected") + '" data-path="">' +
+             '<span class="tree-name">' + escapeHtml(t("unfiltered")) + '</span>' +
+             '<span class="tree-count">' + items.length + "</span></button>";
+  nodes.forEach(function (n) {
+    var parts = n.split("|");
+    html += '<button class="tree-node' + (n === treeSelected ? " is-selected" : "") +
+            '" data-path="' + escapeHtml(n) + '" style="padding-inline-start:' + (6 + 12 * parts.length) + 'px" title="' + escapeHtml(n) + '">' +
+            '<span class="tree-name">' + escapeHtml(parts[parts.length - 1]) + "</span>" +
+            '<span class="tree-count">' + (counts[n] || "") + "</span></button>";
+  });
+  if (html !== lastTreeHtml) {
+    $("#tree").innerHTML = html;
+    lastTreeHtml = html;
+    $("#structure-list").innerHTML = nodes.map(function (n) {
+      return '<option value="' + escapeHtml(n) + '"></option>';
+    }).join("");
+  }
+  $("#sc-filter-label").textContent = treeSelected ? "// " + treeSelected.split("|").join(" › ") : "";
 }
 
 // ---- Station log ------------------------------------------------------------
-// One merged log: sent (orange) and received (green) messages, newest
-// on top. Built from the server's sent and received logs, so it survives a
-// page reload. CLEAR hides everything up to now (in this browser only).
+// One merged log: sent (orange) and received (green) messages, newest on
+// top, filtered by the tree selection. Built from the server's sent and
+// received logs, so it survives a page reload. CLEAR hides everything up to
+// now (in this browser only).
 
 var CLEAR_KEY = "zsignal.logClearedAt";
-var clearedAt = 0;
-try { clearedAt = parseFloat(localStorage.getItem(CLEAR_KEY)) || 0; } catch (e) { /* storage blocked */ }
+var clearedAt = parseFloat(storeGet(CLEAR_KEY, "0")) || 0;
+var lastSent = [], lastReceived = [];
 
-function logLineHtml(item) {
-  var p = parseStationMessage(item.text);
-  var body = p
-    ? '<span class="tag">' + escapeHtml(p.sender + ">" + p.receiver) + "</span> " + escapeHtml(p.message)
-    : escapeHtml(item.text);
-  return '<div class="log-line ' + item.kind + '"><span class="ts">' + fmtTime(item.ts) + "</span> " +
-         '<span class="tag">' + item.kind.toUpperCase() + "</span> " + body + "</div>";
-}
-
-var lastStationKey = "";
-
-function renderStationLog(sent, received) {
+function stationItems() {
   var items = [];
-  sent.forEach(function (e) { items.push({ kind: "tx", ts: e.ts, text: e.text }); });
-  received.forEach(function (e) {
+  lastSent.forEach(function (e) {
+    items.push({ kind: "tx", ts: e.ts, text: e.text, promotedOf: e.promoted_of });
+  });
+  lastReceived.forEach(function (e) {
     // Any decoded message, even one with flagged bytes (details are on the
     // LISTEN screen); outright decode failures are just noise.
     if (e.ok) items.push({ kind: "rx", ts: e.ts, text: e.result.text });
   });
   items = items.filter(function (i) { return i.ts > clearedAt; });
+  items.forEach(function (i) { i.msg = parseMessage(i.text); });
   items.sort(function (a, b) { return b.ts - a.ts; });
+  return items;
+}
 
-  var key = items.length + ":" + (items.length ? items[0].ts : 0) + ":" + clearedAt;
-  if (key === lastStationKey) return;   // unchanged -- don't disturb scroll position
-  lastStationKey = key;
+function logLineHtml(item, promotedSet) {
+  var m = item.msg;
+  var html = '<div class="log-line ' + item.kind + '">';
+  // PROMOTE leads the line so it lines up down the log, whatever the length.
+  if (item.kind === "rx") {
+    var done = promotedSet[item.ts];
+    html += '<button class="btn btn-sm promote-btn' + (done ? " is-done" : "") + '" data-ts="' + item.ts + '">' +
+            escapeHtml(done ? t("promoted") : t("promote")) + "</button>";
+  }
+  html += '<span class="ts">' + fmtTime(item.ts) + "</span> " +
+             '<span class="tag">' + item.kind.toUpperCase() + "</span> ";
+  if (item.promotedOf !== undefined) html += '<span class="tag tag-promoted">' + escapeHtml(t("promoted")) + "</span> ";
+  if (m) {
+    html += '<span class="tag"><bdi>' + escapeHtml(m.from) + "</bdi> &gt; <bdi>" + escapeHtml(m.to) + "</bdi></span> ";
+    if (m.structure) html += '<bdi class="path">[' + escapeHtml(m.structure.split("|").join(" › ")) + "]</bdi> ";
+    if (m.optional) html += '<bdi class="opt">(' + escapeHtml(m.optional) + ")</bdi> ";
+    html += '<bdi class="body">' + escapeHtml(m.message) + "</bdi>";
+  } else {
+    html += '<bdi class="body">' + escapeHtml(item.text) + "</bdi>";
+  }
+  return html + "</div>";
+}
 
-  var box = $("#sc-log");
-  box.innerHTML = items.length
-    ? items.map(logLineHtml).join("")
-    : '<div class="log-empty">-- NO TRAFFIC --</div>';
+var lastStationHtml = "";
+
+function renderStationLog(items) {
+  var promotedSet = {};
+  lastSent.forEach(function (e) { if (e.promoted_of !== undefined) promotedSet[e.promoted_of] = true; });
+  var shown = items.filter(function (i) { return underPath((i.msg && i.msg.structure) || "", treeSelected); });
+  var html = shown.length
+    ? shown.map(function (i) { return logLineHtml(i, promotedSet); }).join("")
+    : '<div class="log-empty">' + escapeHtml(t("no_traffic")) + "</div>";
+  if (html === lastStationHtml) return;   // unchanged -- don't disturb scroll position
+  lastStationHtml = html;
+  $("#sc-log").innerHTML = html;
+}
+
+function renderAll() {
+  var items = stationItems();
+  var added = false;
+  items.forEach(function (i) {
+    var s = i.msg && i.msg.structure;
+    if (s && !treePaths[s]) { treePaths[s] = true; added = true; }
+  });
+  if (added) saveTree();
+  if (!nodeExists(treeSelected)) { treeSelected = ""; saveTree(); }
+  renderTree(items);
+  renderStationLog(items);
 }
 
 // ---- Send screen log --------------------------------------------------------
@@ -242,13 +497,15 @@ function renderSentLog(entries) {
   lastSentCount = entries.length;
   $("#sent-log").textContent = entries.slice().reverse().map(function (e) {
     return fmtTime(e.ts) + " (" + e.duration.toFixed(2) + "s) " + e.text;
-  }).join("\n") || "-- NOTHING SENT --";
+  }).join("\n") || "--";
 }
 
 // ---- Listen screen hex dump -------------------------------------------------
 // Mainframe-style 3-line dump per message: text row, high-nibble row,
 // low-nibble row, one column per byte; green if the byte decoded cleanly,
-// red if decoder.py flagged a mismatch on it. Newest on top.
+// red if decoder.py flagged a mismatch on it. Newest on top. Bytes outside
+// printable ASCII (including every byte of a multi-byte UTF-8 character)
+// show as "." -- the Station log shows the decoded text.
 
 function hexNibbleRows(hexStr) {
   var hi = "", lo = "";
@@ -308,7 +565,7 @@ function renderListenLog(entries) {
     }
     html += "\n";
   });
-  $("#listen-log").innerHTML = html || '<span class="log-empty">-- NO SIGNALS --</span>';
+  $("#listen-log").innerHTML = html || '<span class="log-empty">--</span>';
 }
 
 // ---- Shared poll ------------------------------------------------------------
@@ -321,18 +578,31 @@ function pollLogs() {
   if (polling) return;
   polling = true;
   Promise.all([getJson("/api/sent-log"), getJson("/api/listen/log")]).then(function (res) {
-    var sent = res[0], received = res[1];
+    lastSent = res[0];
+    lastReceived = res[1];
     // Only react to messages that arrive after the page loaded.
-    if (rxSeen === null) rxSeen = received.length;
-    for (; rxSeen < received.length; rxSeen++) handleEcho(received[rxSeen]);
-    renderStationLog(sent, received);
-    renderSentLog(sent);
-    renderListenLog(received);
+    if (rxSeen === null) rxSeen = lastReceived.length;
+    for (; rxSeen < lastReceived.length; rxSeen++) handleEcho(lastReceived[rxSeen]);
+    renderAll();
+    renderSentLog(lastSent);
+    renderListenLog(lastReceived);
   }).catch(function () { /* server restarting -- try again next tick */ })
     .finally(function () { polling = false; });
 }
 
 // ---- Settings ---------------------------------------------------------------
+
+var STATION_INPUTS = { from: "sc-from", to: "sc-to", optional: "sc-optional", structure: "sc-structure" };
+
+function stationFields() {
+  return {
+    from: normCall($("#sc-from").value),
+    to: normCall($("#sc-to").value),
+    optional: $("#sc-optional").value.trim(),
+    structure: normPath($("#sc-structure").value),
+    message: $("#sc-message").value
+  };
+}
 
 function loadSettingsIntoForm(s) {
   var num = function (v, d) { return (v === null || v === undefined) ? d : v; };
@@ -341,14 +611,20 @@ function loadSettingsIntoForm(s) {
   $("#set-ptt-pin").value = num(s.ptt_pin, "");
   $("#set-ptt-delay").value = num(s.ptt_delay, 0.5);
   $("#set-ptt-tail-delay").value = num(s.ptt_tail_delay, 0.5);
-  if (document.activeElement !== $("#sc-sender")) $("#sc-sender").value = s.station_sender || "";
-  if (document.activeElement !== $("#sc-receiver")) $("#sc-receiver").value = s.station_receiver || "";
+  pttDelays = (parseFloat(num(s.ptt_delay, 0.5)) || 0) + (parseFloat(num(s.ptt_tail_delay, 0.5)) || 0);
+  Object.keys(STATION_INPUTS).forEach(function (k) {
+    var el = document.getElementById(STATION_INPUTS[k]);
+    if (document.activeElement !== el) el.value = s["station_" + k] || "";
+  });
+  setOverwatchUI(!!s.overwatch);
+  updateAirtime();
 }
 
 function saveStationFields() {
+  var f = stationFields();
   return postJson("/api/settings", {
-    station_sender: $("#sc-sender").value.toUpperCase(),
-    station_receiver: $("#sc-receiver").value.toUpperCase()
+    station_from: f.from, station_to: f.to,
+    station_optional: f.optional, station_structure: f.structure
   });
 }
 
@@ -365,44 +641,83 @@ function busy(btn, on) {
   btn.disabled = on;
 }
 
+// ---- Collapsible transmit card ------------------------------------------------
+// Clicking the TRANSMIT header folds the card to a thin strip, giving the
+// message log the room. Remembered per browser.
+
+var TX_COLLAPSED_KEY = "zsignal.txCollapsed";
+
+function setTxCollapsed(on) {
+  var card = $("#tx-card");
+  card.classList.toggle("is-collapsed", on);
+  $("#tx-collapse-btn").setAttribute("aria-expanded", on ? "false" : "true");
+  storeSet(TX_COLLAPSED_KEY, on ? "1" : "0");
+}
+
 // ---- Wire up ----------------------------------------------------------------
 
 document.addEventListener("DOMContentLoaded", function () {
   setupNav();
+  setupLanguageSelect($("#lang-select"), function () {
+    lastStationHtml = lastTreeHtml = "";
+    lastSentCount = lastListenCount = -1;   // re-render times in the new locale
+    pollLogs();
+  });
   getJson("/api/settings").then(loadSettingsIntoForm);
   getJson("/api/listen/status").then(function (s) { setListeningUI(!!s.listening); });
   pollLogs();
   setInterval(pollLogs, 1000);
 
-  ["sc-sender", "sc-receiver"].forEach(function (id) {
-    var el = document.getElementById(id);
-    forceUppercase(el);
-    el.addEventListener("change", saveStationFields);
+  forceUppercase($("#sc-from"));
+  forceUppercase($("#sc-to"));
+  Object.keys(STATION_INPUTS).forEach(function (k) {
+    document.getElementById(STATION_INPUTS[k]).addEventListener("change", saveStationFields);
+  });
+  ["sc-from", "sc-to", "sc-optional", "sc-structure", "sc-message"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", updateAirtime);
   });
 
   $all(".listen-toggle").forEach(function (b) { b.addEventListener("click", toggleListen); });
   $("#echo-btn").addEventListener("click", toggleEcho);
+  $("#overwatch-btn").addEventListener("click", toggleOverwatch);
+
+  setTxCollapsed(storeGet(TX_COLLAPSED_KEY, "0") === "1");
+  $("#tx-collapse-btn").addEventListener("click", function () {
+    setTxCollapsed(!$("#tx-card").classList.contains("is-collapsed"));
+  });
+
+  $("#tree").addEventListener("click", function (ev) {
+    var node = ev.target.closest(".tree-node");
+    if (node) selectNode(node.getAttribute("data-path"));
+  });
+  $("#tree-clear-btn").addEventListener("click", function () {
+    rebuildTree(stationItems());
+    renderAll();
+  });
+
+  $("#sc-log").addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".promote-btn");
+    if (btn && !btn.disabled) promote(parseFloat(btn.getAttribute("data-ts")));
+  });
 
   $("#sc-clear-btn").addEventListener("click", function () {
     clearedAt = Date.now() / 1000;
-    try { localStorage.setItem(CLEAR_KEY, String(clearedAt)); } catch (e) { /* storage blocked */ }
-    pollLogs();
+    storeSet(CLEAR_KEY, String(clearedAt));
+    renderAll();
   });
 
   $("#sc-transmit-btn").addEventListener("click", function () {
-    var sender = mySender();
-    var receiver = ($("#sc-receiver").value || "").trim().toUpperCase();
-    var message = $("#sc-message").value || "";
-    if (!sender || !receiver || !message.trim()) {
-      alert("SENDER, RECEIVER and MESSAGE are all required.");
+    var f = stationFields();
+    if (!f.from || !f.to || !f.message.trim()) {
+      alert(t("required"));
       return;
     }
     saveStationFields();
     var btn = $("#sc-transmit-btn");
     busy(btn, true);
-    queueTx(sender + ">" + receiver + ":" + message, true).then(function (r) {
+    queueTx(encodeMessage(f), true).then(function (r) {
       if (r && r.error) alert("Transmit failed: " + r.error);
-      else $("#sc-message").value = "";
+      else { $("#sc-message").value = ""; updateAirtime(); }
     }).catch(function (err) {
       alert("Transmit failed: " + err.message);
     }).finally(function () { busy(btn, false); });

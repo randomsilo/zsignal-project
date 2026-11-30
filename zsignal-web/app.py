@@ -51,7 +51,8 @@ def api_settings():
 
 @app.route("/api/send", methods=["POST"])
 def api_send():
-    text = (request.get_json(force=True) or {}).get("text", "")
+    body = request.get_json(force=True) or {}
+    text = body.get("text", "")
     if not text:
         return jsonify({"error": "empty message"}), 400
     try:
@@ -60,6 +61,10 @@ def api_send():
         return jsonify({"error": str(e)}), 500
     entry = {"ts": time.time(), "text": text,
               "hex": protocol.bytes_to_hex(payload), "duration": duration}
+    # Overwatch Promote: the timestamp of the received message this re-sends,
+    # so the UI can mark it promoted (and not offer to promote it twice).
+    if body.get("promoted_of") is not None:
+        entry["promoted_of"] = body["promoted_of"]
     sent_log.append(entry)
     log_store.append(log_store.SENT_PATH, entry)
     return jsonify(entry)

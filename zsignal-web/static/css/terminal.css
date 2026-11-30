@@ -11,8 +11,17 @@
   --rx:       #39ff6a;   /* received messages */
   --tx:       #ff9a2e;   /* sent messages */
   --bad:      #ff4a4a;
+  --ow:       #4fc3ff;   /* Overwatch (net control) */
   --focus:    #39ff6a;
   --font: "DejaVu Sans Mono", "Cousine", "Noto Sans Mono", "Liberation Mono",
+          "Consolas", "Lucida Console", "Courier New",
+          /* Monospace fonts cover Latin/Cyrillic only; the browser falls
+             back per glyph to these for Arabic, Ethiopic, Khmer, etc.
+             Install fonts-noto-core (+ fonts-noto-cjk for Korean) -- see setup.sh. */
+          "Noto Sans", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Devanagari",
+          "Noto Sans Ethiopic", "Noto Sans Khmer", "Noto Sans Myanmar", "Noto Sans Thai",
+          "Noto Sans CJK KR", "Noto Sans KR", monospace;
+  --mono: "DejaVu Sans Mono", "Cousine", "Noto Sans Mono", "Liberation Mono",
           "Consolas", "Lucida Console", "Courier New", monospace;
   --nav-h: 30px;
   --gap: 4px;
@@ -26,7 +35,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.35 var(--font);
-  text-align: left;
+  text-align: start;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -43,6 +52,7 @@ body {
   border-bottom: 1px solid var(--line);
   background: var(--panel);
   min-height: var(--nav-h);
+  flex-shrink: 0;
 }
 
 .nav-btn, .btn {
@@ -63,8 +73,20 @@ body {
 
 /* Echo Mode toggle: amber when armed, since it transmits on its own */
 .nav-toggle[aria-pressed="true"] { color: var(--bg); background: var(--tx); border-color: var(--tx); }
+/* Overwatch toggle: blue when on -- it doesn't transmit by itself */
+.nav-overwatch { color: var(--ow); border-color: var(--ow); }
+.nav-overwatch[aria-pressed="true"] { color: var(--bg); background: var(--ow); border-color: var(--ow); }
 
-.nav-status { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.nav-status { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.lang-label { margin: 0; }
+.lang-select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 1px 2px;
+  max-width: 16em;
+}
 .status-rx { color: var(--dim); }
 .status-rx.on { color: var(--rx); }
 .status-rx.on::before { content: "\25CF "; }
@@ -84,9 +106,12 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .screen.is-active { display: flex; }
 
-/* STATION: two 50% columns, full remaining height */
+/* STATION: structure tree | transmit | messages, full remaining height */
 .screen.station { flex-direction: row; }
-.screen.station > .card { flex: 1 1 50%; width: 50%; min-width: 0; }
+.screen.station > .card { min-width: 0; }
+#tree-card { flex: 0 0 14em; }
+#tx-card   { flex: 1 1 0; }
+#log-card  { flex: 1.6 1 0; }
 
 /* ---- Cards ---------------------------------------------------------- */
 
@@ -144,9 +169,28 @@ textarea { resize: none; }
 
 /* Transmit card: Sender / Receiver / Message stacked, message fills the rest */
 .tx-body textarea { flex: 1; min-height: 4em; }
+/* Collapsible transmit card: header is the toggle */
+.collapse-btn {
+  font: inherit; color: inherit; letter-spacing: inherit;
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+  display: flex; align-items: center; gap: 6px; width: 100%; text-align: start;
+}
+.collapse-btn:hover { color: var(--text); }
+.collapse-btn:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.collapse-icon::before { content: "\25BE"; }                       /* down: open */
+#tx-card.is-collapsed .collapse-icon::before { content: "\25B8"; } /* right: closed */
+[dir="rtl"] #tx-card.is-collapsed .collapse-icon::before { content: "\25C2"; }
+#tx-card.is-collapsed .card-body { display: none; }
+/* Side by side, a collapsed card is a thin vertical strip. */
+#tx-card.is-collapsed { flex: 0 0 auto; }
+#tx-card.is-collapsed .card-head { flex: 1; align-items: flex-start; padding: 6px 2px; }
+#tx-card.is-collapsed .collapse-btn { writing-mode: vertical-rl; width: auto; height: auto; }
+
+.tx-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.airtime { color: var(--dim); }
+.airtime.warn { color: var(--bad); font-weight: bold; }
 
 .btn-tx {
-  margin-top: 6px;
   align-self: flex-start;
   color: var(--tx);
   border-color: var(--tx);
@@ -171,7 +215,8 @@ textarea { resize: none; }
   overflow-x: hidden;
   scrollbar-color: var(--line) var(--bg);
 }
-.mono-pre { white-space: pre; overflow-x: auto; }
+.mono-pre { white-space: pre; overflow-x: auto; font-family: var(--mono); }
+#send-btn { margin-top: 6px; }
 
 .log-line {
   white-space: pre-wrap;
@@ -183,7 +228,49 @@ textarea { resize: none; }
 .log-line.tx  { color: var(--tx); }
 .log-line.rx  { color: var(--rx); }
 .log-line .tag { font-weight: bold; }
+.log-line .path { color: var(--dim); }
+.log-line .opt  { color: var(--dim); font-style: italic; }
+.log-line .tag-promoted { color: var(--ow); }
 .log-empty { color: var(--dim); }
+.filter-label { color: var(--text); letter-spacing: 0; }
+
+/* PROMOTE: only on an Overwatch station */
+.promote-btn { display: none; color: var(--ow); border-color: var(--ow); font-size: 0.9em; margin-inline-end: 0.6em; }
+body.overwatch .promote-btn { display: inline-block; }
+.promote-btn:hover { background: var(--ow); color: var(--bg); }
+.promote-btn.is-done { opacity: 0.55; }
+.promote-btn.is-busy { opacity: 0.5; cursor: wait; }
+
+/* ---- Structure tree ------------------------------------------------- */
+
+.tree { display: block; overflow-y: auto; padding: 2px 0; }
+.tree-node {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  padding: 1px 6px;
+  text-align: start;
+  cursor: pointer;
+}
+.tree-node:hover { background: #102010; }
+.tree-node.is-selected { color: var(--bg); background: var(--text); }
+.tree-node:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.tree-name { unicode-bidi: isolate; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-count { color: var(--dim); }
+.tree-node.is-selected .tree-count { color: var(--bg); }
+
+/* ---- Non-Latin scripts ---------------------------------------------- */
+/* Letter-spacing breaks Arabic joining and Thai/Khmer/Burmese clusters. */
+html.complex-script .nav-btn, html.complex-script .btn,
+html.complex-script .card-head { letter-spacing: normal; }
+:lang(ur), :lang(ks) { font-family: "Noto Nastaliq Urdu", "Noto Sans Arabic", var(--font); line-height: 1.8; }
+/* Callsigns and hardware settings stay left-to-right in an RTL layout. */
+input.callsign, .settings input { direction: ltr; }
+[dir="rtl"] input.callsign { text-align: right; }
 
 .tx { color: var(--tx); }
 .tone-ok  { color: var(--rx); }
@@ -191,8 +278,18 @@ textarea { resize: none; }
 
 /* ---- Small screens: stack the Station columns ----------------------- */
 
-@media (max-width: 600px) {
+@media (max-width: 760px) {
+  body { overflow: auto; }
   .screen.station { flex-direction: column; }
-  .screen.station > .card { width: 100%; flex: 1 1 50%; }
-  .nav-status { margin-left: 0; }
+  #tree-card, #tx-card, #log-card { width: 100%; flex: 0 0 auto; }
+  /* Stacked, a collapsed card is just its header row. */
+  #tx-card.is-collapsed .card-head { padding: 2px 6px; }
+  #tx-card.is-collapsed .collapse-btn { writing-mode: horizontal-tb; width: 100%; height: auto; }
+  main { flex: 0 0 auto; min-height: auto; }
+  .screen.station { min-height: auto; min-width: 0; }
+  .screen.station > .card > .card-body { flex: 0 0 auto; }
+  #tree-card .tree { max-height: 8em; }
+  #tx-card .tx-body textarea { min-height: 5em; }
+  #log-card { min-height: 50vh; }
+  .nav-status { margin-inline-start: 0; flex-wrap: wrap; }
 }

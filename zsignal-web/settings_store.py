@@ -7,7 +7,7 @@ DATA_DIR = os.environ.get("ZSIGNAL_WEB_DATA_DIR", os.path.dirname(__file__))
 PATH = os.path.join(DATA_DIR, "settings.json")
 
 # Keys from removed features, dropped from settings.json on the next save.
-OBSOLETE = ("volleyball_station",)
+OBSOLETE = ("volleyball_station", "station_sender", "station_receiver")
 
 DEFAULTS = {
     # Match the CLI defaults (zsignal/cli.py AUDIO_DEVICE): the Digirig's USB
@@ -19,8 +19,15 @@ DEFAULTS = {
     "ptt_pin": None,
     "ptt_delay": 0.5,
     "ptt_tail_delay": 0.5,
-    "station_sender": "",
-    "station_receiver": "",
+    # Station screen fields, remembered between visits (see the wire format
+    # in zsignal-web/README.md): From, To, Optional, Structure.
+    "station_from": "",
+    "station_to": "",
+    "station_optional": "",
+    "station_structure": "",
+    # This station is the neighborhood's Overwatch (net control): shows the
+    # Promote button on received messages.
+    "overwatch": False,
 }
 
 
@@ -30,6 +37,11 @@ def load():
             data = json.load(f)
         merged = dict(DEFAULTS)
         merged.update(data)
+        # Carry the old Sender/Receiver over to From/To once.
+        if not merged["station_from"] and data.get("station_sender"):
+            merged["station_from"] = data["station_sender"]
+        if not merged["station_to"] and data.get("station_receiver"):
+            merged["station_to"] = data["station_receiver"]
         for k in OBSOLETE:
             merged.pop(k, None)
         return merged
