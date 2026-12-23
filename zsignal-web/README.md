@@ -107,8 +107,12 @@ Three columns (stacked on a narrow screen):
 - **Messages** (right): sent (`TX`, orange) and received (`RX`, green),
   newest on top, filtered by the tree. Every message that decodes is shown,
   including ones the decoder flagged as damaged; the flagged bytes are only
-  marked on the **LISTEN** hex dump. **RX ON/OFF** toggles the receiver;
-  **CLEAR** hides the current messages in this browser.
+  marked on the **LISTEN** hex dump. **RX ON/OFF** toggles the receiver.
+  **EXPORT** downloads the whole log as `station_YYYYMMDD_hhmmss.csv` (UTC)
+  for keeping a station log; **IMPORT** merges such a CSV back in, skipping
+  rows already present (column layout in `log_csv.py`). **CLEAR** deletes
+  every sent and received message on the server, for every browser, after
+  asking -- export first to keep a copy.
 
 ## Overwatch
 

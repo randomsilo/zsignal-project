@@ -253,7 +253,7 @@ function toggleEcho() {
 }
 
 function echoReplyFor(e) {
-  if (!e.ok) return null;
+  if (!e.ok || e.imported) return null;   // never answer a log imported from CSV
   var text = e.result.text;
   var p = parseMessage(text);
   if (!p) {
@@ -445,24 +445,21 @@ function renderTree(items) {
 // ---- Station log ------------------------------------------------------------
 // One merged log: sent (orange) and received (green) messages, newest on
 // top, filtered by the tree selection. Built from the server's sent and
-// received logs, so it survives a page reload. CLEAR hides everything up to
-// now (in this browser only).
-
-var CLEAR_KEY = "zsignal.logClearedAt";
-var clearedAt = parseFloat(storeGet(CLEAR_KEY, "0")) || 0;
+// received logs, so it survives a page reload. CLEAR deletes every sent and
+// received message on the server (after asking), for every browser.
 var lastSent = [], lastReceived = [];
 
 function stationItems() {
   var items = [];
   lastSent.forEach(function (e) {
-    items.push({ kind: "tx", ts: e.ts, text: e.text, promotedOf: e.promoted_of, noDevice: !!e.no_device });
+    items.push({ kind: "tx", ts: e.ts, text: e.text, promotedOf: e.promoted_of,
+                 promoted: e.promoted_of !== undefined || !!e.promoted, noDevice: !!e.no_device });
   });
   lastReceived.forEach(function (e) {
     // Any decoded message, even one with flagged bytes (details are on the
     // LISTEN screen); outright decode failures are just noise.
-    if (e.ok) items.push({ kind: "rx", ts: e.ts, text: e.result.text });
+    if (e.ok) items.push({ kind: "rx", ts: e.ts, text: e.result.text, promoted: !!e.promoted });
   });
-  items = items.filter(function (i) { return i.ts > clearedAt; });
   items.forEach(function (i) { i.msg = parseMessage(i.text); });
   items.sort(function (a, b) { return b.ts - a.ts; });
   return items;
@@ -473,14 +470,14 @@ function logLineHtml(item, promotedSet) {
   var html = '<div class="log-line ' + item.kind + '">';
   // PROMOTE leads the line so it lines up down the log, whatever the length.
   if (item.kind === "rx") {
-    var done = promotedSet[item.ts];
+    var done = promotedSet[item.ts] || item.promoted;
     html += '<button class="btn btn-sm promote-btn' + (done ? " is-done" : "") + '" data-ts="' + item.ts + '">' +
             escapeHtml(done ? t("promoted") : t("promote")) + "</button>";
   }
   html += '<span class="ts">' + fmtTime(item.ts) + "</span> ";
   if (item.noDevice) html += '<span class="chip-no-device">' + escapeHtml(t("no_device")) + "</span>";
   html += '<span class="tag">' + item.kind.toUpperCase() + "</span> ";
-  if (item.promotedOf !== undefined) html += '<span class="tag tag-promoted">' + escapeHtml(t("promoted")) + "</span> ";
+  if (item.kind === "tx" && item.promoted) html += '<span class="tag tag-promoted">' + escapeHtml(t("promoted")) + "</span> ";
   if (m) {
     html += '<span class="tag"><bdi>' + escapeHtml(m.from) + "</bdi> &gt; <bdi>" + escapeHtml(m.to) + "</bdi></span> ";
     if (m.structure) html += '<bdi class="path">[' + escapeHtml(m.structure.split("|").join(" › ")) + "]</bdi> ";
@@ -613,6 +610,8 @@ function pollLogs() {
     lastReceived = res[1];
     // Only react to messages that arrive after the page loaded.
     if (rxSeen === null) rxSeen = lastReceived.length;
+    // The log was cleared (here or in another browser): start over from 0.
+    if (lastReceived.length < rxSeen) rxSeen = 0;
     for (; rxSeen < lastReceived.length; rxSeen++) handleEcho(lastReceived[rxSeen]);
     renderAll();
     renderSentLog(lastSent);
@@ -733,10 +732,38 @@ document.addEventListener("DOMContentLoaded", function () {
     if (btn && !btn.disabled) promote(parseFloat(btn.getAttribute("data-ts")));
   });
 
+  // IMPORT: merge a station log CSV (see log_csv.py) into the server's logs.
+  $("#sc-import-btn").addEventListener("click", function () { $("#sc-import-file").click(); });
+  $("#sc-import-file").addEventListener("change", function () {
+    var input = this, file = input.files[0];
+    if (!file) return;
+    var btn = $("#sc-import-btn"), form = new FormData();
+    form.append("file", file);
+    busy(btn, true);
+    fetch("/api/log/import", { method: "POST", body: form })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.error) throw new Error(r.error);
+        var msg = "Imported " + r.added + " message(s); " + r.skipped + " already in the log.";
+        if (r.errors.length) msg += "\n\n" + r.errors.length + " row(s) skipped:\n" + r.errors.slice(0, 10).join("\n");
+        alert(msg);
+        pollLogs();
+      })
+      .catch(function (err) { alert("Import failed: " + err.message); })
+      .finally(function () { busy(btn, false); input.value = ""; });
+  });
+
   $("#sc-clear-btn").addEventListener("click", function () {
-    clearedAt = Date.now() / 1000;
-    storeSet(CLEAR_KEY, String(clearedAt));
-    renderAll();
+    if (!confirm("Delete every sent and received message from the log? This can't be undone.\n\n" +
+                 "Use EXPORT first to keep a copy.")) return;
+    var btn = $("#sc-clear-btn");
+    busy(btn, true);
+    postJson("/api/log/clear").then(function (r) {
+      if (r.error) throw new Error(r.error);
+      pollLogs();
+    }).catch(function (err) {
+      alert("Clear failed: " + err.message);
+    }).finally(function () { busy(btn, false); });
   });
 
   $("#sc-transmit-btn").addEventListener("click", function () {

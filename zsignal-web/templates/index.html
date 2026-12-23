@@ -74,7 +74,13 @@
         <span><span data-i18n="messages">MESSAGES</span> <span class="filter-label" id="sc-filter-label"></span></span>
         <span class="card-actions">
           <button class="btn btn-sm listen-toggle" id="sc-listen-btn">RX ON</button>
-          <button class="btn btn-sm" id="sc-clear-btn" data-i18n="clear">CLEAR</button>
+          <button class="btn btn-sm" id="sc-import-btn" data-i18n="import"
+                  title="Merge a station log CSV into the log (rows already in it are skipped)">IMPORT</button>
+          <input type="file" id="sc-import-file" accept=".csv,text/csv" hidden>
+          <a class="btn btn-sm" id="sc-export-btn" href="/api/log/export.csv" download data-i18n="export"
+             title="Download the whole station log as CSV (station_YYYYMMDD_hhmmss.csv, UTC)">EXPORT</a>
+          <button class="btn btn-sm" id="sc-clear-btn" data-i18n="clear"
+                  title="Delete every sent and received message (asks first; EXPORT to keep a copy)">CLEAR</button>
         </span>
       </div>
       <div class="card-body log" id="sc-log"></div>

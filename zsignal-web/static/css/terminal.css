@@ -206,6 +206,7 @@ textarea { resize: none; }
 .btn-tx.is-busy::after { content: " ..."; }
 
 .btn-sm { padding: 0 6px; }
+a.btn { text-decoration: none; display: inline-block; }
 .btn.is-on { color: var(--rx); border-color: var(--rx); }
 
 .row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }

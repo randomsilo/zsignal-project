@@ -1,17 +1,19 @@
 """zsignal-web: a small Flask UI over the zsignal CLI (send / listen / settings)."""
 
+import csv
 import os
 import queue
 import sys
 import time
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from zsignal import cli as zcli  # send_text()
 from zsignal import live_listen, protocol
 
+import log_csv
 import log_store
 import settings_store
 import usb_auto
@@ -110,6 +112,56 @@ def api_send():
 @app.route("/api/sent-log")
 def api_sent_log():
     return jsonify(sent_log)
+
+
+@app.route("/api/log/export.csv")
+def api_log_export():
+    """The whole station log (every entry on disk, not just the ones loaded)
+    as CSV, named station_YYYYMMDD_hhmmss.csv in UTC."""
+    body = log_csv.export_csv(log_store.load(log_store.SENT_PATH, limit=None),
+                              log_store.load(log_store.RECEIVED_PATH, limit=None))
+    name = time.strftime("station_%Y%m%d_%H%M%S.csv", time.gmtime())
+    return Response(body, mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+
+
+@app.route("/api/log/import", methods=["POST"])
+def api_log_import():
+    """Merge an exported CSV back into the logs; rows already present are skipped."""
+    f = request.files.get("file")
+    if f is None:
+        return jsonify({"error": "no file"}), 400
+    try:
+        new_sent, new_received, skipped, errors = log_csv.import_csv(
+            f.read(), log_store.load(log_store.SENT_PATH, limit=None),
+            log_store.load(log_store.RECEIVED_PATH, limit=None))
+    except (ValueError, UnicodeDecodeError, csv.Error) as e:
+        return jsonify({"error": str(e)}), 400
+    for entry in new_sent:
+        sent_log.append(entry)
+        log_store.append(log_store.SENT_PATH, entry)
+    for entry in new_received:
+        listen_log.append(entry)
+        log_store.append(log_store.RECEIVED_PATH, entry)
+    return jsonify({"added": len(new_sent) + len(new_received), "skipped": skipped,
+                    "errors": errors})
+
+
+@app.route("/api/log/clear", methods=["POST"])
+def api_log_clear():
+    """Delete every sent and received message, in memory and on disk."""
+    if listener is not None:
+        while True:   # drop decodes not yet collected, or they'd reappear
+            try:
+                listener.events.get_nowait()
+            except queue.Empty:
+                break
+    removed = len(sent_log) + len(listen_log)
+    sent_log.clear()
+    listen_log.clear()
+    log_store.clear(log_store.SENT_PATH)
+    log_store.clear(log_store.RECEIVED_PATH)
+    return jsonify({"removed": removed})
 
 
 @app.route("/api/listen/start", methods=["POST"])

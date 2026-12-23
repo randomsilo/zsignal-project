@@ -19,7 +19,8 @@ RECEIVED_PATH = os.path.join(DATA_DIR, "received.jsonl")
 MAX_LOADED = 1000
 
 
-def load(path):
+def load(path, limit=MAX_LOADED):
+    """The newest `limit` entries (all of them for limit=None)."""
     if not os.path.exists(path):
         return []
     entries = []
@@ -32,7 +33,12 @@ def load(path):
                 entries.append(json.loads(line))
             except ValueError:
                 continue  # partial line from an interrupted write
-    return entries[-MAX_LOADED:]
+    return entries[-limit:] if limit else entries
+
+
+def clear(path):
+    """Delete every entry in the log file."""
+    open(path, "w", encoding="utf-8").close()
 
 
 def append(path, entry):
