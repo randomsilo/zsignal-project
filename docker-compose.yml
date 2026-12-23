@@ -2,9 +2,9 @@
 #   Chromebook (Digirig + radio):  docker compose up -d zsignal-web
 #   Orange Pi (relay board):       docker compose up -d zsignal-receiver
 #
-# Device paths below are examples -- edit to match your box (`aplay -l` /
-# `arecord -l` for the sound card, `ls /dev/ttyUSB*` or `/dev/serial/by-id/`
-# for the Digirig's serial port). See SETUP.md.
+# zsignal-web sees the host's /dev, so nothing here names the Digirig: pick
+# the sound card and serial port in its Settings, or turn on USB AUTO.
+# The receiver's /dev/snd is an example -- edit to match the box. See SETUP.md.
 services:
   zsignal-web:
     build:
@@ -14,13 +14,20 @@ services:
     restart: unless-stopped
     ports:
       - "5055:5055"
-    devices:
-      - /dev/snd
-      # Digirig CP2102N, by stable id so a USB re-enumeration (ttyUSB0 ->
-      # ttyUSB1) doesn't break it; always /dev/ttyUSB0 inside the container.
-      - /dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_607854e248cef011826485c5e9520995-if00-port0:/dev/ttyUSB0
+    # The host's /dev, not a fixed `devices:` list: Docker refuses to start a
+    # container whose listed device is missing, and only passes in nodes that
+    # exist at start. With /dev mounted, the container starts with no Digirig
+    # plugged in (USB AUTO then shows NO DEVICE) and sees one attached later
+    # without a restart. Device names are the host's own: /dev/ttyUSB0 or the
+    # stable /dev/serial/by-id/... link (USB AUTO prefers the latter).
     volumes:
       - zsignal-web-data:/data
+      - /dev:/dev
+    # Seeing every /dev name isn't access: only these device types can be
+    # opened. 188 = USB serial (ttyUSB*, the Digirig's PTT), 116 = ALSA sound.
+    device_cgroup_rules:
+      - 'c 188:* rmw'
+      - 'c 116:* rmw'
 
   zsignal-receiver:
     build:

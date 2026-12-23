@@ -28,9 +28,11 @@ docker compose up -d zsignal-web
 
 Then open `http://127.0.0.1:5055/` (or `http://<machine-ip>:5055/` from
 another computer on the LAN — the container binds `0.0.0.0` by default).
-Edit the `devices:` list for the `zsignal-web` service in
-`../docker-compose.yml` to match your box's sound card / Digirig serial port
-(`aplay -l`, `ls /dev/ttyUSB*`) before starting it.
+The container mounts the host's `/dev` (limited to serial ports and sound
+devices), so it starts with or without the Digirig plugged in and sees it
+when it's attached later. Pick the sound card and serial port under
+**SETTINGS** (`aplay -l`, `ls /dev/ttyUSB* /dev/serial/by-id/`), or turn on
+**USB AUTO** to have them found before each transmit.
 
 ## Saved data
 

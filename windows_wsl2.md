@@ -225,12 +225,12 @@ To check the container can see the Digirig:
 docker compose exec zsignal-web sh -c 'ls -l /dev/ttyUSB0; arecord -l'
 ```
 
-**Attach the Digirig before starting the container.** Docker only passes
-through devices that exist when the container starts, so after a re-attach
-run `docker compose restart zsignal-web`. If `/dev/ttyUSB0` doesn't exist at
-all, `docker compose up` fails with a "no such file or directory" error for
-the device. Docker Desktop's WSL backend hasn't been tested with usbipd
-devices. Docker Engine inside the distro is the known-good path.
+The container mounts WSL's `/dev` (limited to serial ports and sound
+devices), so it starts even when the Digirig isn't attached, and picks it up
+when it's attached later, with no restart. With **USB AUTO** on, a message sent
+while it's missing is logged as NO DEVICE instead of failing. Docker
+Desktop's WSL backend hasn't been tested with usbipd devices. Docker Engine
+inside the distro is the known-good path.
 
 ### Tested on this setup
 
@@ -256,6 +256,6 @@ relay board. Don't run it here.
 | `Permission denied` on `/dev/ttyUSB0` or `/dev/snd/*` with numeric group (18, 63) | The udev rule from section 3 is missing. Add it, then run `sudo udevadm trigger`. |
 | Received audio clips or the level drifts | AGC was turned back on by a re-attach. Redo section 5. |
 | Windows lost its "USB Audio Device" sound device | It's attached to WSL. Run `usbipd detach --busid <id>`. |
-| Container can't see the devices | They were attached after the container started. Run `docker compose restart zsignal-web`. |
+| Container can't see the devices | Check they're attached on the WSL side (`ls /dev/ttyUSB0 /dev/snd`). The container sees the same `/dev`, so if they're there, they're in the container too. |
 | `permission denied while trying to connect to the docker API` | You're not in the `docker` group (`getent group docker`), or your shell predates joining it. Run `sudo usermod -aG docker $USER`, then start a new login. |
 | `sg docker` asks for a password | `/etc/group` doesn't actually list you in `docker` yet. Run the `usermod` above. |

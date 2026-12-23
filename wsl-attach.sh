@@ -37,7 +37,6 @@ lookup() {
 }
 
 need_bind=()
-attached_any=0
 for pair in "serial:$SERIAL_VIDPID" "audio:$AUDIO_VIDPID"; do
     name=${pair%%:*}; vidpid=${pair#*:}
     read -r busid state <<<"$(lookup "$vidpid")"
@@ -48,8 +47,7 @@ for pair in "serial:$SERIAL_VIDPID" "audio:$AUDIO_VIDPID"; do
     case "$state" in
         Attached)  echo "[OK]      $name $busid already attached" ;;
         Shared)    echo "[..]      attaching $name $busid"
-                   out=$("$USBIPD" attach --wsl --busid "$busid" 2>&1) || { echo "$out" >&2; exit 1; }
-                   attached_any=1 ;;
+                   out=$("$USBIPD" attach --wsl --busid "$busid" 2>&1) || { echo "$out" >&2; exit 1; } ;;
         NotShared) need_bind+=("$busid") ;;
     esac
 done
@@ -72,14 +70,9 @@ done
 
 [ "$START_WEB" = 1 ] || exit 0
 
-# Docker only passes through devices present at container start, so restart
-# a running container if we just attached something.
-if [ -n "$(docker compose ps -q --status running zsignal-web)" ]; then
-    if [ "$attached_any" = 1 ]; then
-        echo "[..]      restarting zsignal-web"
-        docker compose restart zsignal-web >/dev/null 2>&1 || { docker compose restart zsignal-web; exit 1; }
-    fi
-else
+# The container mounts the host's /dev, so it sees a newly attached Digirig
+# without a restart; just make sure it's up.
+if [ -z "$(docker compose ps -q --status running zsignal-web)" ]; then
     echo "[..]      starting zsignal-web"
     docker compose up -d zsignal-web >/dev/null 2>&1 || { docker compose up -d zsignal-web; exit 1; }
 fi

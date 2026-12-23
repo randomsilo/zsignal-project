@@ -11,7 +11,7 @@ OBSOLETE = ("volleyball_station", "station_sender", "station_receiver")
 
 DEFAULTS = {
     # Match the CLI defaults (zsignal/cli.py AUDIO_DEVICE): the Digirig's USB
-    # sound card, and its serial port as docker-compose.yml maps it. An empty
+    # sound card, and its serial port as the host names it (the container mounts the host's /dev). An empty
     # device makes aplay use ALSA "default", which is card 0 -- on the
     # Chromebook that has no playback PCM, so sends fail.
     "device": "plughw:CARD=Device,DEV=0",

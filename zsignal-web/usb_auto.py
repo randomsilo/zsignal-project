@@ -32,10 +32,9 @@ def find_audio():
     """ALSA card id of the USB sound card to play through, or None.
 
     Prefers the Digirig's C-Media card (id "Device", "USB Audio Device"),
-    then any other card that calls itself USB audio. The card's playback
-    node must exist in /dev/snd: Docker only passes in the nodes that were
-    there when the container started, so a card attached later isn't usable
-    until the container restarts.
+    then any other card that calls itself USB audio, as long as its playback
+    node exists in /dev/snd. The container mounts the host's /dev (see
+    docker-compose.yml), so a card attached after it started is found too.
     """
     r = _run(["aplay", "-l"])
     if r is None or r.returncode != 0:
