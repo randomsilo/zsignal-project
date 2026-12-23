@@ -9,8 +9,11 @@
 // field. A missing key falls back to English. ks-Arab-IN has no Kashmiri
 // table yet and uses Urdu (same script, widely read in Kashmir).
 //
-// usb_auto / no_device / import / export were machine-drafted in every
-// table, English aside -- have a speaker check them too.
+// usb_auto / no_device / import / export and the popup messages
+// (action_failed .. clear_confirm) were machine-drafted in every table,
+// English aside -- have a speaker check them too. In the messages, {0} and
+// {1} are filled in by tf(): button labels (already translated) or text
+// from the server, which stays as it is.
 //
 // RX / TX / PTT / GPIO / HEX are left as-is on purpose: they're radio and
 // hardware terms operators recognize in any language.
@@ -51,7 +54,16 @@ var STRINGS = {
     raw_payload: "RAW PAYLOAD", sent_log: "SENT LOG", hex_dump: "HEX DUMP",
     audio_device: "AUDIO DEVICE", ptt_serial: "PTT SERIAL PORT", ptt_pin: "PTT GPIO PIN",
     ptt_lead: "PTT LEAD DELAY", ptt_tail: "PTT TAIL DELAY", save: "SAVE", saved: "SAVED.",
-    usb_auto: "USB AUTO", no_device: "NO DEVICE", import: "IMPORT", export: "EXPORT"
+    usb_auto: "USB AUTO", no_device: "NO DEVICE", import: "IMPORT", export: "EXPORT",
+    action_failed: "{0} failed: {1}",
+    echo_need_from: "Set {0} (your callsign) before turning on {1}.",
+    echo_need_rx: "{0} needs the receiver: {1}",
+    usb_off: "USB AUTO is off",
+    usb_using: "Using {0}, PTT {1}",
+    usb_none: "No device found. Missing: {0}",
+    import_done: "Messages imported: {0}. Already in the log: {1}.",
+    import_rows_skipped: "Rows skipped: {0}",
+    clear_confirm: "Delete every sent and received message from the log? This can't be undone.\n\nUse {0} first to keep a copy."
   },
   es: {
     _name: "Español",
@@ -64,7 +76,16 @@ var STRINGS = {
     raw_payload: "DATOS SIN FORMATO", sent_log: "REGISTRO DE ENVÍOS", hex_dump: "VOLCADO HEX",
     audio_device: "DISPOSITIVO DE AUDIO", ptt_serial: "PUERTO SERIE PTT", ptt_pin: "PIN GPIO PTT",
     ptt_lead: "RETARDO PTT INICIAL", ptt_tail: "RETARDO PTT FINAL", save: "GUARDAR", saved: "GUARDADO.",
-    usb_auto: "USB AUTO", no_device: "SIN DISPOSITIVO", import: "IMPORTAR", export: "EXPORTAR"
+    usb_auto: "USB AUTO", no_device: "SIN DISPOSITIVO", import: "IMPORTAR", export: "EXPORTAR",
+    action_failed: "Error en {0}: {1}",
+    echo_need_from: "Escriba {0} (su indicativo) antes de activar {1}.",
+    echo_need_rx: "{0} necesita el receptor: {1}",
+    usb_off: "USB AUTO está desactivado",
+    usb_using: "Usando {0}, PTT {1}",
+    usb_none: "No se encontró ningún dispositivo. Falta: {0}",
+    import_done: "Mensajes importados: {0}. Ya estaban en el registro: {1}.",
+    import_rows_skipped: "Filas omitidas: {0}",
+    clear_confirm: "¿Borrar todos los mensajes enviados y recibidos del registro? No se puede deshacer.\n\nUse {0} antes para guardar una copia."
   },
   fr: {
     _name: "Français",
@@ -77,7 +98,16 @@ var STRINGS = {
     raw_payload: "DONNÉES BRUTES", sent_log: "JOURNAL D'ENVOI", hex_dump: "VIDAGE HEX",
     audio_device: "PÉRIPHÉRIQUE AUDIO", ptt_serial: "PORT SÉRIE PTT", ptt_pin: "BROCHE GPIO PTT",
     ptt_lead: "DÉLAI PTT AVANT", ptt_tail: "DÉLAI PTT APRÈS", save: "ENREGISTRER", saved: "ENREGISTRÉ.",
-    usb_auto: "USB AUTO", no_device: "AUCUN APPAREIL", import: "IMPORTER", export: "EXPORTER"
+    usb_auto: "USB AUTO", no_device: "AUCUN APPAREIL", import: "IMPORTER", export: "EXPORTER",
+    action_failed: "Échec de {0} : {1}",
+    echo_need_from: "Renseignez {0} (votre indicatif) avant d’activer {1}.",
+    echo_need_rx: "{0} a besoin du récepteur : {1}",
+    usb_off: "USB AUTO est désactivé",
+    usb_using: "Utilise {0}, PTT {1}",
+    usb_none: "Aucun appareil trouvé. Manquant : {0}",
+    import_done: "Messages importés : {0}. Déjà dans le journal : {1}.",
+    import_rows_skipped: "Lignes ignorées : {0}",
+    clear_confirm: "Supprimer tous les messages envoyés et reçus du journal ? Action irréversible.\n\nUtilisez d’abord {0} pour en garder une copie."
   },
   ar: {
     _name: "العربية",
@@ -90,7 +120,16 @@ var STRINGS = {
     raw_payload: "بيانات خام", sent_log: "سجل المرسل", hex_dump: "تفريغ ست عشري",
     audio_device: "جهاز الصوت", ptt_serial: "منفذ PTT التسلسلي", ptt_pin: "منفذ GPIO للـ PTT",
     ptt_lead: "تأخير PTT قبل الصوت", ptt_tail: "تأخير PTT بعد الصوت", save: "حفظ", saved: "تم الحفظ.",
-    usb_auto: "USB تلقائي", no_device: "لا يوجد جهاز", import: "استيراد", export: "تصدير"
+    usb_auto: "USB تلقائي", no_device: "لا يوجد جهاز", import: "استيراد", export: "تصدير",
+    action_failed: "فشل {0}: {1}",
+    echo_need_from: "أدخل {0} (رمز النداء الخاص بك) قبل تشغيل {1}.",
+    echo_need_rx: "يحتاج {0} إلى جهاز الاستقبال: {1}",
+    usb_off: "USB AUTO متوقف",
+    usb_using: "يستخدم {0}، PTT {1}",
+    usb_none: "لم يُعثر على جهاز. الناقص: {0}",
+    import_done: "الرسائل المستوردة: {0}. الموجودة مسبقًا في السجل: {1}.",
+    import_rows_skipped: "الصفوف المتخطاة: {0}",
+    clear_confirm: "حذف كل الرسائل المرسلة والمستلمة من السجل؟ لا يمكن التراجع عن ذلك.\n\nاستخدم {0} أولًا للاحتفاظ بنسخة."
   },
   fa: {
     _name: "فارسی",
@@ -103,7 +142,16 @@ var STRINGS = {
     raw_payload: "داده خام", sent_log: "گزارش ارسال‌ها", hex_dump: "نمایش هگز",
     audio_device: "دستگاه صوتی", ptt_serial: "درگاه سریال PTT", ptt_pin: "پین GPIO برای PTT",
     ptt_lead: "تأخیر PTT پیش از صدا", ptt_tail: "تأخیر PTT پس از صدا", save: "ذخیره", saved: "ذخیره شد.",
-    usb_auto: "USB خودکار", no_device: "دستگاهی نیست", import: "وارد کردن", export: "صادر کردن"
+    usb_auto: "USB خودکار", no_device: "دستگاهی نیست", import: "وارد کردن", export: "صادر کردن",
+    action_failed: "{0} ناموفق بود: {1}",
+    echo_need_from: "پیش از روشن کردن {1}، {0} (نشانه تماس خود) را وارد کنید.",
+    echo_need_rx: "{0} به گیرنده نیاز دارد: {1}",
+    usb_off: "USB AUTO خاموش است",
+    usb_using: "استفاده از {0}، PTT {1}",
+    usb_none: "دستگاهی پیدا نشد. موارد ناموجود: {0}",
+    import_done: "پیام‌های واردشده: {0}. از قبل در گزارش: {1}.",
+    import_rows_skipped: "ردیف‌های ردشده: {0}",
+    clear_confirm: "همه پیام‌های ارسالی و دریافتی از گزارش حذف شوند؟ این کار برگشت‌پذیر نیست.\n\nبرای نگه‌داشتن یک نسخه، ابتدا از {0} استفاده کنید."
   },
   ps: {
     _name: "پښتو", review: true,
@@ -116,7 +164,16 @@ var STRINGS = {
     raw_payload: "خام معلومات", sent_log: "د لېږل شویو لاګ", hex_dump: "هیکس ښودنه",
     audio_device: "غږیزه وسیله", ptt_serial: "د PTT سریال پورټ", ptt_pin: "د PTT GPIO پن",
     ptt_lead: "د PTT مخکینی ځنډ", ptt_tail: "د PTT وروستی ځنډ", save: "خوندي کول", saved: "خوندي شو.",
-    usb_auto: "USB اتومات", no_device: "وسیله نشته", import: "واردول", export: "صادرول"
+    usb_auto: "USB اتومات", no_device: "وسیله نشته", import: "واردول", export: "صادرول",
+    action_failed: "{0} ناکام شو: {1}",
+    echo_need_from: "د {1} له چالانولو مخکې {0} (خپل کال‌ساین) ولیکئ.",
+    echo_need_rx: "{0} اخیستونکي ته اړتیا لري: {1}",
+    usb_off: "USB AUTO بند دی",
+    usb_using: "{0} کاروي، PTT {1}",
+    usb_none: "هیڅ وسیله ونه موندل شوه. نشته: {0}",
+    import_done: "وارد شوي پیغامونه: {0}. دمخه په لاګ کې: {1}.",
+    import_rows_skipped: "پرېښودل شوې کرښې: {0}",
+    clear_confirm: "له لاګ څخه ټول لېږل شوي او ترلاسه شوي پیغامونه ړنګ شي؟ بېرته نه راګرځي.\n\nد یوې کاپي ساتلو لپاره لومړی {0} وکاروئ."
   },
   ur: {
     _name: "اردو",
@@ -129,7 +186,16 @@ var STRINGS = {
     raw_payload: "خام ڈیٹا", sent_log: "بھیجے گئے پیغامات کا لاگ", hex_dump: "ہیکس ڈمپ",
     audio_device: "آڈیو ڈیوائس", ptt_serial: "PTT سیریل پورٹ", ptt_pin: "PTT GPIO پن",
     ptt_lead: "PTT ابتدائی تاخیر", ptt_tail: "PTT آخری تاخیر", save: "محفوظ کریں", saved: "محفوظ ہو گیا۔",
-    usb_auto: "USB خودکار", no_device: "کوئی ڈیوائس نہیں", import: "درآمد", export: "برآمد"
+    usb_auto: "USB خودکار", no_device: "کوئی ڈیوائس نہیں", import: "درآمد", export: "برآمد",
+    action_failed: "{0} ناکام: {1}",
+    echo_need_from: "{1} آن کرنے سے پہلے {0} (اپنا کال سائن) درج کریں۔",
+    echo_need_rx: "{0} کو ریسیور درکار ہے: {1}",
+    usb_off: "USB AUTO بند ہے",
+    usb_using: "{0} استعمال ہو رہا ہے، PTT {1}",
+    usb_none: "کوئی ڈیوائس نہیں ملی۔ غائب: {0}",
+    import_done: "درآمد شدہ پیغامات: {0}۔ پہلے سے لاگ میں: {1}۔",
+    import_rows_skipped: "چھوڑی گئی قطاریں: {0}",
+    clear_confirm: "لاگ سے تمام بھیجے اور موصول پیغامات حذف کریں؟ یہ واپس نہیں ہو سکتا۔\n\nنقل رکھنے کے لیے پہلے {0} استعمال کریں۔"
   },
   he: {
     _name: "עברית",
@@ -142,7 +208,16 @@ var STRINGS = {
     raw_payload: "נתונים גולמיים", sent_log: "יומן שליחה", hex_dump: "תצוגת הקס",
     audio_device: "התקן שמע", ptt_serial: "יציאה טורית ל-PTT", ptt_pin: "פין GPIO ל-PTT",
     ptt_lead: "השהיית PTT לפני", ptt_tail: "השהיית PTT אחרי", save: "שמירה", saved: "נשמר.",
-    usb_auto: "USB אוטומטי", no_device: "אין התקן", import: "ייבוא", export: "ייצוא"
+    usb_auto: "USB אוטומטי", no_device: "אין התקן", import: "ייבוא", export: "ייצוא",
+    action_failed: "{0} נכשל: {1}",
+    echo_need_from: "יש למלא {0} (אות הקריאה שלך) לפני הפעלת {1}.",
+    echo_need_rx: "{0} צריך את המקלט: {1}",
+    usb_off: "USB AUTO כבוי",
+    usb_using: "בשימוש: {0}, PTT {1}",
+    usb_none: "לא נמצא התקן. חסר: {0}",
+    import_done: "הודעות שיובאו: {0}. כבר ביומן: {1}.",
+    import_rows_skipped: "שורות שדולגו: {0}",
+    clear_confirm: "למחוק את כל ההודעות שנשלחו והתקבלו מהיומן? לא ניתן לבטל.\n\nכדי לשמור עותק, השתמשו קודם ב-{0}."
   },
   hi: {
     _name: "हिन्दी",
@@ -155,7 +230,16 @@ var STRINGS = {
     raw_payload: "कच्चा डेटा", sent_log: "भेजे गए संदेशों का लॉग", hex_dump: "हेक्स डंप",
     audio_device: "ऑडियो डिवाइस", ptt_serial: "PTT सीरियल पोर्ट", ptt_pin: "PTT GPIO पिन",
     ptt_lead: "PTT प्रारंभिक विलंब", ptt_tail: "PTT अंतिम विलंब", save: "सहेजें", saved: "सहेजा गया।",
-    usb_auto: "USB स्वचालित", no_device: "कोई डिवाइस नहीं", import: "आयात", export: "निर्यात"
+    usb_auto: "USB स्वचालित", no_device: "कोई डिवाइस नहीं", import: "आयात", export: "निर्यात",
+    action_failed: "{0} विफल: {1}",
+    echo_need_from: "{1} चालू करने से पहले {0} (अपना कॉल साइन) भरें।",
+    echo_need_rx: "{0} के लिए रिसीवर आवश्यक है: {1}",
+    usb_off: "USB AUTO बंद है",
+    usb_using: "{0} उपयोग में, PTT {1}",
+    usb_none: "कोई डिवाइस नहीं मिला। अनुपलब्ध: {0}",
+    import_done: "आयात किए गए संदेश: {0}। पहले से लॉग में: {1}।",
+    import_rows_skipped: "छोड़ी गई पंक्तियाँ: {0}",
+    clear_confirm: "लॉग से सभी भेजे और प्राप्त संदेश हटाएँ? इसे पूर्ववत नहीं किया जा सकता।\n\nप्रति रखने के लिए पहले {0} का उपयोग करें।"
   },
   ru: {
     _name: "Русский",
@@ -168,7 +252,16 @@ var STRINGS = {
     raw_payload: "НЕОБРАБОТАННЫЕ ДАННЫЕ", sent_log: "ЖУРНАЛ ОТПРАВКИ", hex_dump: "HEX-ДАМП",
     audio_device: "АУДИОУСТРОЙСТВО", ptt_serial: "ПОСЛЕДОВАТЕЛЬНЫЙ ПОРТ PTT", ptt_pin: "GPIO-ВЫВОД PTT",
     ptt_lead: "ЗАДЕРЖКА PTT ДО", ptt_tail: "ЗАДЕРЖКА PTT ПОСЛЕ", save: "СОХРАНИТЬ", saved: "СОХРАНЕНО.",
-    usb_auto: "USB АВТО", no_device: "НЕТ УСТРОЙСТВА", import: "ИМПОРТ", export: "ЭКСПОРТ"
+    usb_auto: "USB АВТО", no_device: "НЕТ УСТРОЙСТВА", import: "ИМПОРТ", export: "ЭКСПОРТ",
+    action_failed: "Ошибка: {0} — {1}",
+    echo_need_from: "Укажите {0} (ваш позывной), прежде чем включать {1}.",
+    echo_need_rx: "Для {0} нужен приёмник: {1}",
+    usb_off: "USB AUTO выключен",
+    usb_using: "Используется {0}, PTT {1}",
+    usb_none: "Устройство не найдено. Нет: {0}",
+    import_done: "Импортировано сообщений: {0}. Уже в журнале: {1}.",
+    import_rows_skipped: "Пропущено строк: {0}",
+    clear_confirm: "Удалить из журнала все отправленные и принятые сообщения? Это нельзя отменить.\n\nЧтобы сохранить копию, сначала нажмите {0}."
   },
   uk: {
     _name: "Українська",
@@ -181,7 +274,16 @@ var STRINGS = {
     raw_payload: "НЕОБРОБЛЕНІ ДАНІ", sent_log: "ЖУРНАЛ НАДСИЛАННЯ", hex_dump: "HEX-ДАМП",
     audio_device: "АУДІОПРИСТРІЙ", ptt_serial: "ПОСЛІДОВНИЙ ПОРТ PTT", ptt_pin: "GPIO-ВИВІД PTT",
     ptt_lead: "ЗАТРИМКА PTT ДО", ptt_tail: "ЗАТРИМКА PTT ПІСЛЯ", save: "ЗБЕРЕГТИ", saved: "ЗБЕРЕЖЕНО.",
-    usb_auto: "USB АВТО", no_device: "НЕМАЄ ПРИСТРОЮ", import: "ІМПОРТ", export: "ЕКСПОРТ"
+    usb_auto: "USB АВТО", no_device: "НЕМАЄ ПРИСТРОЮ", import: "ІМПОРТ", export: "ЕКСПОРТ",
+    action_failed: "Помилка: {0} — {1}",
+    echo_need_from: "Вкажіть {0} (ваш позивний), перш ніж вмикати {1}.",
+    echo_need_rx: "Для {0} потрібен приймач: {1}",
+    usb_off: "USB AUTO вимкнено",
+    usb_using: "Використовується {0}, PTT {1}",
+    usb_none: "Пристрій не знайдено. Немає: {0}",
+    import_done: "Імпортовано повідомлень: {0}. Вже в журналі: {1}.",
+    import_rows_skipped: "Пропущено рядків: {0}",
+    clear_confirm: "Видалити з журналу всі надіслані й прийняті повідомлення? Це не можна скасувати.\n\nЩоб зберегти копію, спершу натисніть {0}."
   },
   ko: {
     _name: "한국어",
@@ -194,7 +296,16 @@ var STRINGS = {
     raw_payload: "원시 데이터", sent_log: "송신 기록", hex_dump: "16진 덤프",
     audio_device: "오디오 장치", ptt_serial: "PTT 시리얼 포트", ptt_pin: "PTT GPIO 핀",
     ptt_lead: "PTT 선행 지연", ptt_tail: "PTT 후행 지연", save: "저장", saved: "저장됨.",
-    usb_auto: "USB 자동", no_device: "장치 없음", import: "가져오기", export: "내보내기"
+    usb_auto: "USB 자동", no_device: "장치 없음", import: "가져오기", export: "내보내기",
+    action_failed: "{0} 실패: {1}",
+    echo_need_from: "{1}을(를) 켜기 전에 {0}(호출 부호)을(를) 입력하세요.",
+    echo_need_rx: "{0}에는 수신기가 필요합니다: {1}",
+    usb_off: "USB AUTO 꺼짐",
+    usb_using: "사용 중: {0}, PTT {1}",
+    usb_none: "장치를 찾을 수 없습니다. 없음: {0}",
+    import_done: "가져온 메시지: {0}. 이미 로그에 있음: {1}.",
+    import_rows_skipped: "건너뛴 행: {0}",
+    clear_confirm: "로그에서 보내고 받은 모든 메시지를 삭제할까요? 되돌릴 수 없습니다.\n\n사본을 보관하려면 먼저 {0}을(를) 사용하세요."
   },
   th: {
     _name: "ไทย",
@@ -207,7 +318,16 @@ var STRINGS = {
     raw_payload: "ข้อมูลดิบ", sent_log: "บันทึกการส่ง", hex_dump: "ข้อมูลฐานสิบหก",
     audio_device: "อุปกรณ์เสียง", ptt_serial: "พอร์ตอนุกรม PTT", ptt_pin: "ขา GPIO ของ PTT",
     ptt_lead: "หน่วงเวลา PTT ก่อน", ptt_tail: "หน่วงเวลา PTT หลัง", save: "บันทึก", saved: "บันทึกแล้ว",
-    usb_auto: "USB อัตโนมัติ", no_device: "ไม่พบอุปกรณ์", import: "นำเข้า", export: "ส่งออก"
+    usb_auto: "USB อัตโนมัติ", no_device: "ไม่พบอุปกรณ์", import: "นำเข้า", export: "ส่งออก",
+    action_failed: "{0} ล้มเหลว: {1}",
+    echo_need_from: "กรอก {0} (สัญญาณเรียกขานของคุณ) ก่อนเปิด {1}",
+    echo_need_rx: "{0} ต้องใช้เครื่องรับ: {1}",
+    usb_off: "USB AUTO ปิดอยู่",
+    usb_using: "ใช้ {0}, PTT {1}",
+    usb_none: "ไม่พบอุปกรณ์ ขาด: {0}",
+    import_done: "นำเข้าข้อความ: {0} มีอยู่ในบันทึกแล้ว: {1}",
+    import_rows_skipped: "แถวที่ข้าม: {0}",
+    clear_confirm: "ลบข้อความที่ส่งและรับทั้งหมดออกจากบันทึก? ไม่สามารถย้อนกลับได้\n\nใช้ {0} ก่อนเพื่อเก็บสำเนา"
   },
   km: {
     _name: "ខ្មែរ", review: true,
@@ -220,7 +340,16 @@ var STRINGS = {
     raw_payload: "ទិន្នន័យដើម", sent_log: "កំណត់ហេតុផ្ញើ", hex_dump: "ទិន្នន័យ HEX",
     audio_device: "ឧបករណ៍សំឡេង", ptt_serial: "ច្រកសៀរៀល PTT", ptt_pin: "ជើង GPIO PTT",
     ptt_lead: "ពន្យារពេល PTT មុន", ptt_tail: "ពន្យារពេល PTT ក្រោយ", save: "រក្សាទុក", saved: "បានរក្សាទុក។",
-    usb_auto: "USB ស្វ័យប្រវត្តិ", no_device: "គ្មានឧបករណ៍", import: "នាំចូល", export: "នាំចេញ"
+    usb_auto: "USB ស្វ័យប្រវត្តិ", no_device: "គ្មានឧបករណ៍", import: "នាំចូល", export: "នាំចេញ",
+    action_failed: "{0} បរាជ័យ៖ {1}",
+    echo_need_from: "បញ្ចូល {0} (សញ្ញាហៅរបស់អ្នក) មុនបើក {1}។",
+    echo_need_rx: "{0} ត្រូវការឧបករណ៍ទទួល៖ {1}",
+    usb_off: "USB AUTO បានបិទ",
+    usb_using: "កំពុងប្រើ {0}, PTT {1}",
+    usb_none: "រកមិនឃើញឧបករណ៍។ ខ្វះ៖ {0}",
+    import_done: "សារដែលបាននាំចូល៖ {0}។ មានក្នុងកំណត់ហេតុរួចហើយ៖ {1}។",
+    import_rows_skipped: "ជួរដែលបានរំលង៖ {0}",
+    clear_confirm: "លុបសារដែលបានផ្ញើ និងទទួលទាំងអស់ចេញពីកំណត់ហេតុ? មិនអាចត្រឡប់វិញបានទេ។\n\nប្រើ {0} ជាមុនសិន ដើម្បីរក្សាច្បាប់ចម្លង។"
   },
   my: {
     _name: "မြန်မာ", review: true,
@@ -233,7 +362,16 @@ var STRINGS = {
     raw_payload: "မူရင်းဒေတာ", sent_log: "ပို့ခဲ့သည့်မှတ်တမ်း", hex_dump: "HEX ဒမ့်",
     audio_device: "အသံကိရိယာ", ptt_serial: "PTT စီးရီးယယ်ပေါက်", ptt_pin: "PTT GPIO ပင်",
     ptt_lead: "PTT ရှေ့နှောင့်နှေးချိန်", ptt_tail: "PTT နောက်နှောင့်နှေးချိန်", save: "သိမ်းရန်", saved: "သိမ်းပြီး။",
-    usb_auto: "USB အလိုအလျောက်", no_device: "စက်ပစ္စည်း မရှိ", import: "တင်သွင်းရန်", export: "ထုတ်ယူရန်"
+    usb_auto: "USB အလိုအလျောက်", no_device: "စက်ပစ္စည်း မရှိ", import: "တင်သွင်းရန်", export: "ထုတ်ယူရန်",
+    action_failed: "{0} မအောင်မြင်ပါ- {1}",
+    echo_need_from: "{1} ကို မဖွင့်မီ {0} (သင့်ခေါ်ဆိုသင်္ကေတ) ကို ဖြည့်ပါ။",
+    echo_need_rx: "{0} အတွက် လက်ခံစက် လိုအပ်သည်- {1}",
+    usb_off: "USB AUTO ပိတ်ထားသည်",
+    usb_using: "{0} ကို သုံးနေသည်၊ PTT {1}",
+    usb_none: "စက်ပစ္စည်း မတွေ့ပါ။ မရှိသည်- {0}",
+    import_done: "တင်သွင်းပြီးသော စာများ- {0}။ မှတ်တမ်းတွင် ရှိပြီးသား- {1}။",
+    import_rows_skipped: "ကျော်ခဲ့သော အတန်းများ- {0}",
+    clear_confirm: "မှတ်တမ်းမှ ပို့ထားသော နှင့် လက်ခံထားသော စာအားလုံးကို ဖျက်မလား။ ပြန်ပြင်၍ မရပါ။\n\nမိတ္တူသိမ်းရန် {0} ကို အရင်သုံးပါ။"
   },
   am: {
     _name: "አማርኛ", review: true,
@@ -246,7 +384,16 @@ var STRINGS = {
     raw_payload: "ጥሬ መረጃ", sent_log: "የተላኩ መዝገብ", hex_dump: "ሄክስ ማሳያ",
     audio_device: "የድምፅ መሣሪያ", ptt_serial: "PTT ተከታታይ ወደብ", ptt_pin: "PTT GPIO ፒን",
     ptt_lead: "PTT የቅድሚያ መዘግየት", ptt_tail: "PTT የኋላ መዘግየት", save: "አስቀምጥ", saved: "ተቀምጧል።",
-    usb_auto: "USB ራስ-ሰር", no_device: "መሣሪያ የለም", import: "አስመጣ", export: "ወደ ውጭ ላክ"
+    usb_auto: "USB ራስ-ሰር", no_device: "መሣሪያ የለም", import: "አስመጣ", export: "ወደ ውጭ ላክ",
+    action_failed: "{0} አልተሳካም፦ {1}",
+    echo_need_from: "{1}ን ከማብራትዎ በፊት {0} (የጥሪ ምልክትዎን) ያስገቡ።",
+    echo_need_rx: "{0} ተቀባይ ያስፈልገዋል፦ {1}",
+    usb_off: "USB AUTO ጠፍቷል",
+    usb_using: "{0} ጥቅም ላይ ነው፣ PTT {1}",
+    usb_none: "ምንም መሣሪያ አልተገኘም። የጎደለ፦ {0}",
+    import_done: "የገቡ መልእክቶች፦ {0}። ቀድሞ በመዝገቡ ውስጥ ያሉ፦ {1}።",
+    import_rows_skipped: "የተዘለሉ ረድፎች፦ {0}",
+    clear_confirm: "የተላኩና የደረሱ መልእክቶች ሁሉ ከመዝገቡ ይሰረዙ? መመለስ አይቻልም።\n\nቅጂ ለማስቀመጥ መጀመሪያ {0}ን ይጠቀሙ።"
   },
   ti: {
     _name: "ትግርኛ", review: true,
@@ -259,7 +406,16 @@ var STRINGS = {
     raw_payload: "ጥረ ሓበሬታ", sent_log: "መዝገብ ዝተላእኩ", hex_dump: "ሄክስ ምርኣይ",
     audio_device: "መሳርሒ ድምጺ", ptt_serial: "PTT ተኸታታሊ ወደብ", ptt_pin: "PTT GPIO ፒን",
     ptt_lead: "PTT ቅድሚ መዘግየቲ", ptt_tail: "PTT ድሕሪ መዘግየቲ", save: "ዓቅብ", saved: "ተዓቂቡ።",
-    usb_auto: "USB ብርእሱ", no_device: "መሳርሒ የለን", import: "ኣእትው", export: "ኣውጽእ"
+    usb_auto: "USB ብርእሱ", no_device: "መሳርሒ የለን", import: "ኣእትው", export: "ኣውጽእ",
+    action_failed: "{0} ኣይተዓወተን፦ {1}",
+    echo_need_from: "{1} ቅድሚ ምውላዕኩም {0} (ናይ ጻውዒት ምልክትኩም) ኣእትዉ።",
+    echo_need_rx: "{0} ተቐባሊ የድልዮ፦ {1}",
+    usb_off: "USB AUTO ጠፊኡ ኣሎ",
+    usb_using: "{0} ይጥቀም ኣሎ፣ PTT {1}",
+    usb_none: "ዝኾነ መሳርሒ ኣይተረኽበን። ዝጎደለ፦ {0}",
+    import_done: "ዝኣተዉ መልእኽትታት፦ {0}። ድሮ ኣብ መዝገብ ዘለዉ፦ {1}።",
+    import_rows_skipped: "ዝተዘለሉ መስመራት፦ {0}",
+    clear_confirm: "ኩሎም ዝተላእኩን ዝተቐበልኩምዎምን መልእኽትታት ካብ መዝገብ ይደምሰሱ ዶ? ክምለስ ኣይክእልን።\n\nቅዳሕ ንምዕቃብ ቅድም {0} ተጠቐሙ።"
   },
   om: {
     _name: "Afaan Oromoo", review: true,
@@ -272,7 +428,16 @@ var STRINGS = {
     raw_payload: "ODEEFFANNOO DHEEDHII", sent_log: "GALMEE ERGAME", hex_dump: "AGARSIISA HEX",
     audio_device: "MEESHAA SAGALEE", ptt_serial: "KALLATTII SIRIIYAALAA PTT", ptt_pin: "PIINII GPIO PTT",
     ptt_lead: "TURTII PTT DURAA", ptt_tail: "TURTII PTT BOODAA", save: "OLKAA'I", saved: "OLKAA'AMEERA.",
-    usb_auto: "USB OFUMAAN", no_device: "MEESHAAN HIN JIRU", import: "GALCHI", export: "BAASI"
+    usb_auto: "USB OFUMAAN", no_device: "MEESHAAN HIN JIRU", import: "GALCHI", export: "BAASI",
+    action_failed: "{0} hin milkoofne: {1}",
+    echo_need_from: "{1} banuu keessan dura {0} (mallattoo waamicha keessanii) galchaa.",
+    echo_need_rx: "{0} fudhataa barbaada: {1}",
+    usb_off: "USB AUTO cufameera",
+    usb_using: "{0} fayyadamaa jira, PTT {1}",
+    usb_none: "Meeshaan hin argamne. Kan hin jirre: {0}",
+    import_done: "Ergaawwan galfaman: {0}. Duraanuu galmee keessa jiran: {1}.",
+    import_rows_skipped: "Tarreewwan irra darbaman: {0}",
+    clear_confirm: "Ergaawwan ergamanii fi fudhataman hunda galmee irraa haqamu? Deebi'uu hin danda'u.\n\nGarbagalcha qabachuuf dura {0} fayyadamaa."
   },
   so: {
     _name: "Soomaali", review: true,
@@ -285,7 +450,16 @@ var STRINGS = {
     raw_payload: "XOG CEYRIN", sent_log: "DIIWAANKA LA DIRAY", hex_dump: "MUUJINTA HEX",
     audio_device: "QALABKA CODKA", ptt_serial: "DEKEDDA TAXANAHA PTT", ptt_pin: "BIINKA GPIO PTT",
     ptt_lead: "DIB-U-DHIGIDDA PTT KA HOR", ptt_tail: "DIB-U-DHIGIDDA PTT KA DIB", save: "KAYDI", saved: "LA KAYDIYAY.",
-    usb_auto: "USB TOOS", no_device: "QALAB MA JIRO", import: "SOO GELI", export: "U DHOOFI"
+    usb_auto: "USB TOOS", no_device: "QALAB MA JIRO", import: "SOO GELI", export: "U DHOOFI",
+    action_failed: "{0} wuu fashilmay: {1}",
+    echo_need_from: "Geli {0} (calaamaddaada wicitaanka) ka hor intaadan shidin {1}.",
+    echo_need_rx: "{0} wuxuu u baahan yahay qaataha: {1}",
+    usb_off: "USB AUTO waa dansan yahay",
+    usb_using: "Waxaa la isticmaalayaa {0}, PTT {1}",
+    usb_none: "Qalab lama helin. Waxaa maqan: {0}",
+    import_done: "Farriimaha la soo geliyey: {0}. Horey diiwaanka ugu jiray: {1}.",
+    import_rows_skipped: "Safafka laga booday: {0}",
+    clear_confirm: "Ma tirtirtaa dhammaan farriimaha la diray iyo kuwa la helay ee diiwaanka? Dib looma celin karo.\n\nMarka hore isticmaal {0} si aad nuqul u hayso."
   },
   sw: {
     _name: "Kiswahili",
@@ -298,7 +472,16 @@ var STRINGS = {
     raw_payload: "DATA GHAFI", sent_log: "KUMBUKUMBU YA ZILIZOTUMWA", hex_dump: "ONYESHO LA HEX",
     audio_device: "KIFAA CHA SAUTI", ptt_serial: "MLANGO WA SERIAL WA PTT", ptt_pin: "PINI YA GPIO YA PTT",
     ptt_lead: "UCHELEWESHAJI WA PTT KABLA", ptt_tail: "UCHELEWESHAJI WA PTT BAADA", save: "HIFADHI", saved: "IMEHIFADHIWA.",
-    usb_auto: "USB OTOMATIKI", no_device: "HAKUNA KIFAA", import: "INGIZA", export: "HAMISHA"
+    usb_auto: "USB OTOMATIKI", no_device: "HAKUNA KIFAA", import: "INGIZA", export: "HAMISHA",
+    action_failed: "{0} imeshindwa: {1}",
+    echo_need_from: "Jaza {0} (alama yako ya mwito) kabla ya kuwasha {1}.",
+    echo_need_rx: "{0} inahitaji kipokezi: {1}",
+    usb_off: "USB AUTO imezimwa",
+    usb_using: "Inatumia {0}, PTT {1}",
+    usb_none: "Hakuna kifaa kilichopatikana. Kinachokosekana: {0}",
+    import_done: "Jumbe zilizoingizwa: {0}. Tayari ziko kwenye kumbukumbu: {1}.",
+    import_rows_skipped: "Safu zilizorukwa: {0}",
+    clear_confirm: "Futa jumbe zote zilizotumwa na kupokelewa kwenye kumbukumbu? Haiwezi kutenduliwa.\n\nTumia {0} kwanza ili kuhifadhi nakala."
   },
   ha: {
     _name: "Hausa", review: true,
@@ -311,7 +494,16 @@ var STRINGS = {
     raw_payload: "BAYANAN DANYE", sent_log: "RAJISTAR AIKAWA", hex_dump: "NUNIN HEX",
     audio_device: "NA'URAR SAUTI", ptt_serial: "TASHAR SERIAL NA PTT", ptt_pin: "FIL ƊIN GPIO NA PTT",
     ptt_lead: "JINKIRIN PTT KAFIN", ptt_tail: "JINKIRIN PTT BAYAN", save: "ADANA", saved: "AN ADANA.",
-    usb_auto: "USB KAI-TSAYE", no_device: "BABU NA'URA", import: "SHIGO DA", export: "FITAR DA"
+    usb_auto: "USB KAI-TSAYE", no_device: "BABU NA'URA", import: "SHIGO DA", export: "FITAR DA",
+    action_failed: "{0} bai yi nasara ba: {1}",
+    echo_need_from: "Shigar da {0} (alamar kiranka) kafin ka kunna {1}.",
+    echo_need_rx: "{0} yana bukatar mai karɓa: {1}",
+    usb_off: "USB AUTO a kashe yake",
+    usb_using: "Ana amfani da {0}, PTT {1}",
+    usb_none: "Ba a sami na'ura ba. Abin da ya ɓace: {0}",
+    import_done: "Saƙonnin da aka shigo da su: {0}. Waɗanda dama suna cikin rajista: {1}.",
+    import_rows_skipped: "Layukan da aka tsallake: {0}",
+    clear_confirm: "A goge duk saƙonnin da aka aika da waɗanda aka karɓa daga rajista? Ba za a iya sokewa ba.\n\nYi amfani da {0} tukuna don ajiye kwafi."
   },
   yo: {
     _name: "Yorùbá", review: true,
@@ -324,7 +516,16 @@ var STRINGS = {
     raw_payload: "DÁTÀ AISE", sent_log: "ÀKỌSÍLẸ̀ ÌFIRÁNṢẸ́", hex_dump: "ÌFIHÀN HEX",
     audio_device: "ẸRỌ OHÙN", ptt_serial: "ÌBUDÓ SERIAL PTT", ptt_pin: "PIN GPIO PTT",
     ptt_lead: "ÌDÁDÚRÓ PTT ṢÁÁJÚ", ptt_tail: "ÌDÁDÚRÓ PTT LẸ́YÌN", save: "FI PAMỌ́", saved: "TI FI PAMỌ́.",
-    usb_auto: "USB ALÁDÀÁṢIṢẸ́", no_device: "KÒ SÍ ẸRỌ", import: "GBÉ WỌLÉ", export: "GBÉ JÁDE"
+    usb_auto: "USB ALÁDÀÁṢIṢẸ́", no_device: "KÒ SÍ ẸRỌ", import: "GBÉ WỌLÉ", export: "GBÉ JÁDE",
+    action_failed: "{0} kò ṣàṣeyọrí: {1}",
+    echo_need_from: "Kọ {0} (àmì ìpè rẹ) kí o tó tan {1}.",
+    echo_need_rx: "{0} nílò olùgbà: {1}",
+    usb_off: "USB AUTO ti wà ní pípa",
+    usb_using: "Ó ń lo {0}, PTT {1}",
+    usb_none: "A kò rí ẹ̀rọ kankan. Èyí tí kò sí: {0}",
+    import_done: "Àwọn ọ̀rọ̀ tí a gbé wọlé: {0}. Tí ó ti wà nínú àkọsílẹ̀ tẹ́lẹ̀: {1}.",
+    import_rows_skipped: "Àwọn ìlà tí a fò: {0}",
+    clear_confirm: "Ṣé kí a pa gbogbo ọ̀rọ̀ tí a fi ránṣẹ́ àti tí a gbà rẹ́ kúrò nínú àkọsílẹ̀? Kò ṣeé dá padà.\n\nLo {0} ná láti tọ́jú ẹ̀dà kan."
   },
   ig: {
     _name: "Igbo", review: true,
@@ -337,7 +538,16 @@ var STRINGS = {
     raw_payload: "DATA NKỊTỊ", sent_log: "NDEKỌ OZI EZIGARA", hex_dump: "NGOSIPỤTA HEX",
     audio_device: "NGWA OLU", ptt_serial: "ỌDỤ SERIAL PTT", ptt_pin: "PIN GPIO PTT",
     ptt_lead: "IGBU OGE PTT TUPU", ptt_tail: "IGBU OGE PTT MGBE", save: "CHEKWAA", saved: "ECHEKWALA.",
-    usb_auto: "USB AKPAAKA", no_device: "ENWEGHỊ NGWA", import: "BUBATA", export: "BUPỤ"
+    usb_auto: "USB AKPAAKA", no_device: "ENWEGHỊ NGWA", import: "BUBATA", export: "BUPỤ",
+    action_failed: "{0} adaghị: {1}",
+    echo_need_from: "Tinye {0} (akara oku gị) tupu ị gbanye {1}.",
+    echo_need_rx: "{0} chọrọ ihe nnata: {1}",
+    usb_off: "USB AUTO agbanyụrụ",
+    usb_using: "Na-eji {0}, PTT {1}",
+    usb_none: "Ahụghị ngwa ọ bụla. Ihe na-efu: {0}",
+    import_done: "Ozi ebubatara: {0}. Ndị dị na ndekọ na mbụ: {1}.",
+    import_rows_skipped: "Ahịrị a gafere: {0}",
+    clear_confirm: "Hichapụ ozi niile ezipụrụ na ndị anatara na ndekọ? Enweghị ike ịgbanwe ya.\n\nJiri {0} mbụ iji chekwaa otu mbipụta."
   },
   ht: {
     _name: "Kreyòl ayisyen", review: true,
@@ -350,7 +560,16 @@ var STRINGS = {
     raw_payload: "DONE BRIT", sent_log: "JOUNAL VOYE", hex_dump: "AFICHAJ HEX",
     audio_device: "APAREY ODYO", ptt_serial: "PÒ SERI PTT", ptt_pin: "PEN GPIO PTT",
     ptt_lead: "RETA PTT AVAN", ptt_tail: "RETA PTT APRE", save: "ANREJISTRE", saved: "LI ANREJISTRE.",
-    usb_auto: "USB OTOMATIK", no_device: "PA GEN APAREY", import: "ENPÒTE", export: "EKSPÒTE"
+    usb_auto: "USB OTOMATIK", no_device: "PA GEN APAREY", import: "ENPÒTE", export: "EKSPÒTE",
+    action_failed: "{0} echwe: {1}",
+    echo_need_from: "Mete {0} (endikatif ou) anvan ou limen {1}.",
+    echo_need_rx: "{0} bezwen reseptè a: {1}",
+    usb_off: "USB AUTO fèmen",
+    usb_using: "Ap itilize {0}, PTT {1}",
+    usb_none: "Pa jwenn okenn aparèy. Sa ki manke: {0}",
+    import_done: "Mesaj enpòte: {0}. Te deja nan jounal la: {1}.",
+    import_rows_skipped: "Liy ki sote: {0}",
+    clear_confirm: "Efase tout mesaj ki voye ak resevwa nan jounal la? Ou pa ka defèt sa.\n\nSèvi ak {0} anvan pou kenbe yon kopi."
   },
   ln: {
     _name: "Lingála", review: true,
@@ -363,7 +582,16 @@ var STRINGS = {
     raw_payload: "BIYANO YA MBISU", sent_log: "BUKU YA MINSANGO ETINDAMI", hex_dump: "KOMONISA HEX",
     audio_device: "ESALELO YA MONGONGO", ptt_serial: "PORT SÉRIE PTT", ptt_pin: "PIN GPIO PTT",
     ptt_lead: "KOZELA PTT LIBOSO", ptt_tail: "KOZELA PTT SIMA", save: "KOBOMBA", saved: "EBOMBAMI.",
-    usb_auto: "USB OTOMATIKI", no_device: "EKUWA EZALI TE", import: "KOKOTISA", export: "KOBIMISA"
+    usb_auto: "USB OTOMATIKI", no_device: "EKUWA EZALI TE", import: "KOKOTISA", export: "KOBIMISA",
+    action_failed: "{0} elongi te: {1}",
+    echo_need_from: "Koma {0} (elembo ya kobenga na yo) liboso ya kopelisa {1}.",
+    echo_need_rx: "{0} esengeli na esimbi nsango: {1}",
+    usb_off: "USB AUTO ekufi",
+    usb_using: "Ezali kosalela {0}, PTT {1}",
+    usb_none: "Ekuwa moko te emonani. Oyo ezangi: {0}",
+    import_done: "Nsango oyo ekotisami: {0}. Oyo ezalaki kala na buku: {1}.",
+    import_rows_skipped: "Milɔngɔ oyo ekatisami: {0}",
+    clear_confirm: "Kolongola nsango nyonso oyo etindamaki mpe oyo ekɔmaki na buku? Ekoki kozonga te.\n\nSalela {0} liboso mpo na kobomba kopi."
   },
   bm: {
     _name: "Bamanankan", review: true,
@@ -376,7 +604,16 @@ var STRINGS = {
     raw_payload: "KUNNAFONI KURA", sent_log: "CIKAN CILENW SƐBƐN", hex_dump: "HEX JIRALI",
     audio_device: "KUMAKAN MINƐN", ptt_serial: "PTT SERIAL DA", ptt_pin: "PTT GPIO PIN",
     ptt_lead: "PTT MAKƆNƆNI FƆLƆ", ptt_tail: "PTT MAKƆNƆNI LABAN", save: "A MARA", saved: "A MARALA.",
-    usb_auto: "USB OTOMATIKI", no_device: "MINƐN TƐ YEN", import: "DONNI", export: "BƆLI"
+    usb_auto: "USB OTOMATIKI", no_device: "MINƐN TƐ YEN", import: "DONNI", export: "BƆLI",
+    action_failed: "{0} ma se ka kɛ: {1}",
+    echo_need_from: "{0} (i weleli taamasiyɛn) sɛbɛn sani i ka {1} mana.",
+    echo_need_rx: "{0} mago bɛ minɛnminɛlan na: {1}",
+    usb_off: "USB AUTO fagalen don",
+    usb_using: "{0} bɛ baara la, PTT {1}",
+    usb_none: "Minɛn si ma sɔrɔ. Min tɛ yen: {0}",
+    import_done: "Cikan minnu donna: {0}. Minnu tun bɛ sɛbɛnni kɔnɔ kaban: {1}.",
+    import_rows_skipped: "Siri minnu tɛmɛna: {0}",
+    clear_confirm: "Cikan bɛɛ minnu cira ani minnu sɔrɔla, olu ka bɔ sɛbɛnni kɔnɔ wa? A tɛ se ka segin.\n\nA kopi marali kama, {0} kɛ fɔlɔ."
   }
 };
 
@@ -388,6 +625,23 @@ function localeInfo(code) {
     if (LOCALES[i][0] === code) return { code: code, lang: LOCALES[i][1], rtl: LOCALES[i][2] };
   }
   return { code: "en-US", lang: "en", rtl: false };
+}
+
+// A button label to put inside a message. Scripts without capitals can't
+// show it's a label by case (FROM, EXPORT), so it's quoted there instead.
+function lbl(key) {
+  var lang = localeInfo(currentLocale).lang, s = t(key);
+  if (!COMPLEX_SCRIPT[lang]) return s;
+  return /^(ar|fa|ps|ur)$/.test(lang) ? "«" + s + "»" : "“" + s + "”";
+}
+
+// t() with "{0}", "{1}", ... replaced by the arguments after the key.
+function tf(key) {
+  var args = arguments;
+  return t(key).replace(/\{(\d+)\}/g, function (m, n) {
+    var v = args[+n + 1];
+    return v === undefined ? m : v;
+  });
 }
 
 function t(key) {

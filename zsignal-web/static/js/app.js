@@ -178,7 +178,7 @@ function stopListening() {
 
 function toggleListen() {
   (isListening ? stopListening() : startListening()).catch(function (err) {
-    alert("Listen failed: " + err.message);
+    alert(tf("action_failed", lbl("listen"), err.message));
   });
 }
 
@@ -237,7 +237,7 @@ function toggleEcho() {
     return;
   }
   if (!myCall()) {
-    alert("Set FROM (your callsign) before turning on Echo Mode.");
+    alert(tf("echo_need_from", lbl("from"), lbl("echo_mode")));
     showScreen("station");
     $("#sc-from").focus();
     return;
@@ -247,7 +247,7 @@ function toggleEcho() {
   if (!isListening) {
     startListening().catch(function (err) {
       setEchoUI(false);
-      alert("Echo Mode needs the receiver: " + err.message);
+      alert(tf("echo_need_rx", lbl("echo_mode"), err.message));
     });
   }
 }
@@ -309,9 +309,9 @@ function promote(rxTs) {
   var btn = document.querySelector('.promote-btn[data-ts="' + rxTs + '"]');
   if (btn) busy(btn, true);
   queueTx(item.result.text, true, { promoted_of: rxTs }).then(function (r) {
-    if (r && r.error) alert("Promote failed: " + r.error);
+    if (r && r.error) alert(tf("action_failed", lbl("promote"), r.error));
   }).catch(function (err) {
-    alert("Promote failed: " + err.message);
+    alert(tf("action_failed", lbl("promote"), err.message));
   }).finally(function () { if (btn) busy(btn, false); });
 }
 
@@ -337,11 +337,12 @@ function toggleUsbAuto() {
     var d = r.detect;
     setUsbAutoUI(!!r.settings.usb_auto, d && !d.ok);
     loadSettingsIntoForm(r.settings);
-    btn.title = !d ? "USB Auto off"
-      : d.ok ? "Using " + d.device + ", PTT " + d.ptt_serial + (d.mixer.length ? "; mixer: " + d.mixer.join(", ") : "")
-      : "No device found (missing: " + d.missing.join(", ") + ")";
+    var label = { audio: t("audio_device"), serial: t("ptt_serial") };
+    btn.title = !d ? t("usb_off")
+      : d.ok ? tf("usb_using", d.device, d.ptt_serial) + (d.mixer.length ? " · " + d.mixer.join(", ") : "")
+      : tf("usb_none", d.missing.map(function (m) { return label[m] || m; }).join(", "));
   }).catch(function (err) {
-    alert("USB Auto failed: " + err.message);
+    alert(tf("action_failed", lbl("usb_auto"), err.message));
   }).finally(function () { busy(btn, false); });
 }
 
@@ -744,25 +745,24 @@ document.addEventListener("DOMContentLoaded", function () {
       .then(function (r) { return r.json(); })
       .then(function (r) {
         if (r.error) throw new Error(r.error);
-        var msg = "Imported " + r.added + " message(s); " + r.skipped + " already in the log.";
-        if (r.errors.length) msg += "\n\n" + r.errors.length + " row(s) skipped:\n" + r.errors.slice(0, 10).join("\n");
+        var msg = tf("import_done", r.added, r.skipped);
+        if (r.errors.length) msg += "\n\n" + tf("import_rows_skipped", r.errors.length) + "\n" + r.errors.slice(0, 10).join("\n");
         alert(msg);
         pollLogs();
       })
-      .catch(function (err) { alert("Import failed: " + err.message); })
+      .catch(function (err) { alert(tf("action_failed", lbl("import"), err.message)); })
       .finally(function () { busy(btn, false); input.value = ""; });
   });
 
   $("#sc-clear-btn").addEventListener("click", function () {
-    if (!confirm("Delete every sent and received message from the log? This can't be undone.\n\n" +
-                 "Use EXPORT first to keep a copy.")) return;
+    if (!confirm(tf("clear_confirm", lbl("export")))) return;
     var btn = $("#sc-clear-btn");
     busy(btn, true);
     postJson("/api/log/clear").then(function (r) {
       if (r.error) throw new Error(r.error);
       pollLogs();
     }).catch(function (err) {
-      alert("Clear failed: " + err.message);
+      alert(tf("action_failed", lbl("clear"), err.message));
     }).finally(function () { busy(btn, false); });
   });
 
@@ -776,10 +776,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var btn = $("#sc-transmit-btn");
     busy(btn, true);
     queueTx(encodeMessage(f), true).then(function (r) {
-      if (r && r.error) alert("Transmit failed: " + r.error);
+      if (r && r.error) alert(tf("action_failed", lbl("transmit"), r.error));
       else { $("#sc-message").value = ""; updateAirtime(); }
     }).catch(function (err) {
-      alert("Transmit failed: " + err.message);
+      alert(tf("action_failed", lbl("transmit"), err.message));
     }).finally(function () { busy(btn, false); });
   });
 
@@ -789,9 +789,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var btn = $("#send-btn");
     busy(btn, true);
     queueTx(text, false).then(function (r) {
-      if (r && r.error) alert("Send failed: " + r.error);
+      if (r && r.error) alert(tf("action_failed", lbl("send"), r.error));
     }).catch(function (err) {
-      alert("Send failed: " + err.message);
+      alert(tf("action_failed", lbl("send"), err.message));
     }).finally(function () { busy(btn, false); });
   });
 
