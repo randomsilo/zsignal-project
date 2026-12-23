@@ -14,6 +14,7 @@ from zsignal import live_listen, protocol
 
 import log_store
 import settings_store
+import usb_auto
 
 app = Flask(__name__)
 
@@ -49,18 +50,54 @@ def api_settings():
     return jsonify(settings)
 
 
+def _apply_detected(found):
+    """Store a detected device and serial port; returns True if they changed."""
+    if not found["ok"]:
+        return False
+    new = {"device": found["device"], "ptt_serial": found["ptt_serial"]}
+    if all(settings.get(k) == v for k, v in new.items()):
+        return False
+    settings.update(new)
+    settings_store.save(settings)
+    return True
+
+
+@app.route("/api/usb-auto", methods=["POST"])
+def api_usb_auto():
+    """Turn USB Auto on/off. Turning it on detects the device right away."""
+    body = request.get_json(force=True) or {}
+    settings["usb_auto"] = bool(body.get("on"))
+    settings_store.save(settings)
+    found = usb_auto.detect() if settings["usb_auto"] else None
+    if found:
+        _apply_detected(found)
+    return jsonify({"settings": settings, "detect": found})
+
+
 @app.route("/api/send", methods=["POST"])
 def api_send():
     body = request.get_json(force=True) or {}
     text = body.get("text", "")
     if not text:
         return jsonify({"error": "empty message"}), 400
-    try:
-        payload, duration = zcli.send_text(text, **_ptt_kwargs())
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    no_device = False
+    if settings.get("usb_auto"):
+        # Re-detect every time: a replug can move the card or reset the mixer.
+        found = usb_auto.detect()
+        no_device = not found["ok"]
+        _apply_detected(found)
+    if no_device:
+        # Nothing to transmit through: log it, flagged, instead of failing.
+        payload, duration = protocol.text_to_bytes(text), 0.0
+    else:
+        try:
+            payload, duration = zcli.send_text(text, **_ptt_kwargs())
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
     entry = {"ts": time.time(), "text": text,
-              "hex": protocol.bytes_to_hex(payload), "duration": duration}
+             "hex": protocol.bytes_to_hex(payload), "duration": duration}
+    if no_device:
+        entry["no_device"] = True
     # Overwatch Promote: the timestamp of the received message this re-sends,
     # so the UI can mark it promoted (and not offer to promote it twice).
     if body.get("promoted_of") is not None:

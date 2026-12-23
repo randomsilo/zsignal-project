@@ -47,7 +47,8 @@ var STRINGS = {
     no_traffic: "-- NO TRAFFIC --", required: "FROM, TO and MESSAGE are required.",
     raw_payload: "RAW PAYLOAD", sent_log: "SENT LOG", hex_dump: "HEX DUMP",
     audio_device: "AUDIO DEVICE", ptt_serial: "PTT SERIAL PORT", ptt_pin: "PTT GPIO PIN",
-    ptt_lead: "PTT LEAD DELAY", ptt_tail: "PTT TAIL DELAY", save: "SAVE", saved: "SAVED."
+    ptt_lead: "PTT LEAD DELAY", ptt_tail: "PTT TAIL DELAY", save: "SAVE", saved: "SAVED.",
+    usb_auto: "USB AUTO", no_device: "NO DEVICE"
   },
   es: {
     _name: "Español",

@@ -315,6 +315,36 @@ function promote(rxTs) {
   }).finally(function () { if (btn) busy(btn, false); });
 }
 
+// ---- USB Auto ---------------------------------------------------------------
+// While on, the server finds the USB sound card and PTT serial port (and sets
+// the mixer) before every transmit. If there's none, the message is logged
+// with a NO DEVICE chip instead of the send failing. Turning it on checks
+// right away; the button goes red if nothing was found.
+
+var usbAutoOn = false;
+
+function setUsbAutoUI(on, noDevice) {
+  usbAutoOn = on;
+  var btn = $("#usb-auto-btn");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.classList.toggle("no-device", !!(on && noDevice));
+}
+
+function toggleUsbAuto() {
+  var btn = $("#usb-auto-btn");
+  busy(btn, true);
+  postJson("/api/usb-auto", { on: !usbAutoOn }).then(function (r) {
+    var d = r.detect;
+    setUsbAutoUI(!!r.settings.usb_auto, d && !d.ok);
+    loadSettingsIntoForm(r.settings);
+    btn.title = !d ? "USB Auto off"
+      : d.ok ? "Using " + d.device + ", PTT " + d.ptt_serial + (d.mixer.length ? "; mixer: " + d.mixer.join(", ") : "")
+      : "No device found (missing: " + d.missing.join(", ") + ")";
+  }).catch(function (err) {
+    alert("USB Auto failed: " + err.message);
+  }).finally(function () { busy(btn, false); });
+}
+
 // ---- Structure tree ---------------------------------------------------------
 // Left of the station screen. "Unfiltered" shows everything; below it, every
 // Structure path seen on a message, as a tree. Selecting a node shows the
@@ -425,7 +455,7 @@ var lastSent = [], lastReceived = [];
 function stationItems() {
   var items = [];
   lastSent.forEach(function (e) {
-    items.push({ kind: "tx", ts: e.ts, text: e.text, promotedOf: e.promoted_of });
+    items.push({ kind: "tx", ts: e.ts, text: e.text, promotedOf: e.promoted_of, noDevice: !!e.no_device });
   });
   lastReceived.forEach(function (e) {
     // Any decoded message, even one with flagged bytes (details are on the
@@ -447,8 +477,9 @@ function logLineHtml(item, promotedSet) {
     html += '<button class="btn btn-sm promote-btn' + (done ? " is-done" : "") + '" data-ts="' + item.ts + '">' +
             escapeHtml(done ? t("promoted") : t("promote")) + "</button>";
   }
-  html += '<span class="ts">' + fmtTime(item.ts) + "</span> " +
-             '<span class="tag">' + item.kind.toUpperCase() + "</span> ";
+  html += '<span class="ts">' + fmtTime(item.ts) + "</span> ";
+  if (item.noDevice) html += '<span class="chip-no-device">' + escapeHtml(t("no_device")) + "</span>";
+  html += '<span class="tag">' + item.kind.toUpperCase() + "</span> ";
   if (item.promotedOf !== undefined) html += '<span class="tag tag-promoted">' + escapeHtml(t("promoted")) + "</span> ";
   if (m) {
     html += '<span class="tag"><bdi>' + escapeHtml(m.from) + "</bdi> &gt; <bdi>" + escapeHtml(m.to) + "</bdi></span> ";
@@ -496,7 +527,7 @@ function renderSentLog(entries) {
   if (entries.length === lastSentCount) return;
   lastSentCount = entries.length;
   $("#sent-log").textContent = entries.slice().reverse().map(function (e) {
-    return fmtTime(e.ts) + " (" + e.duration.toFixed(2) + "s) " + e.text;
+    return fmtTime(e.ts) + (e.no_device ? " [" + t("no_device") + "]" : " (" + e.duration.toFixed(2) + "s)") + " " + e.text;
   }).join("\n") || "--";
 }
 
@@ -617,6 +648,7 @@ function loadSettingsIntoForm(s) {
     if (document.activeElement !== el) el.value = s["station_" + k] || "";
   });
   setOverwatchUI(!!s.overwatch);
+  if (!!s.usb_auto !== usbAutoOn) setUsbAutoUI(!!s.usb_auto, false);
   updateAirtime();
 }
 
@@ -680,6 +712,7 @@ document.addEventListener("DOMContentLoaded", function () {
   $all(".listen-toggle").forEach(function (b) { b.addEventListener("click", toggleListen); });
   $("#echo-btn").addEventListener("click", toggleEcho);
   $("#overwatch-btn").addEventListener("click", toggleOverwatch);
+  $("#usb-auto-btn").addEventListener("click", toggleUsbAuto);
 
   setTxCollapsed(storeGet(TX_COLLAPSED_KEY, "0") === "1");
   $("#tx-collapse-btn").addEventListener("click", function () {

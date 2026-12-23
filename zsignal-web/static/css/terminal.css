@@ -77,6 +77,10 @@ body {
 .nav-overwatch { color: var(--ow); border-color: var(--ow); }
 .nav-overwatch[aria-pressed="true"] { color: var(--bg); background: var(--ow); border-color: var(--ow); }
 
+/* USB Auto: green when on; red when the last check found no device */
+.nav-usb[aria-pressed="true"] { color: var(--bg); background: var(--rx); border-color: var(--rx); }
+.nav-usb[aria-pressed="true"].no-device { background: var(--bad); border-color: var(--bad); }
+
 .nav-status { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
 .lang-label { margin: 0; }
 .lang-select {
@@ -231,6 +235,11 @@ textarea { resize: none; }
 .log-line .path { color: var(--dim); }
 .log-line .opt  { color: var(--dim); font-style: italic; }
 .log-line .tag-promoted { color: var(--ow); }
+/* Logged while USB Auto found no device: never went on the air */
+.log-line .chip-no-device {
+  color: var(--bg); background: var(--bad); font-weight: bold;
+  padding: 0 4px; margin-inline-end: 0.3em;
+}
 .log-empty { color: var(--dim); }
 .filter-label { color: var(--text); letter-spacing: 0; }
 

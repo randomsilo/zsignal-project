@@ -28,6 +28,10 @@ DEFAULTS = {
     # This station is the neighborhood's Overwatch (net control): shows the
     # Promote button on received messages.
     "overwatch": False,
+    # USB Auto: before each transmit, find the USB sound card and PTT serial
+    # port and set the mixer (usb_auto.py). With no device, the message is
+    # logged as NO DEVICE instead of the send failing.
+    "usb_auto": False,
 }
 
 
