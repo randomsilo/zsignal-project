@@ -164,13 +164,24 @@ def api_log_clear():
     return jsonify({"removed": removed})
 
 
+def _listener_restart():
+    """Run by the listener before it restarts capture after the sound card went
+    away. A replug resets the Digirig's mixer (Mic Capture 35, AGC on) and can
+    move the card, so with USB Auto on, detect again -- which also reapplies
+    the mixer -- and record from whatever was found."""
+    if settings.get("usb_auto"):
+        _apply_detected(usb_auto.detect())
+    return settings.get("device") or None
+
+
 @app.route("/api/listen/start", methods=["POST"])
 def api_listen_start():
     global listener
     if listener is not None:
         return jsonify({"error": "already listening"}), 400
     try:
-        listener = live_listen.LiveListener(device=settings.get("device") or None)
+        listener = live_listen.LiveListener(device=settings.get("device") or None,
+                                            on_restart=_listener_restart)
         listener.start()
     except Exception as e:
         listener = None
@@ -180,7 +191,10 @@ def api_listen_start():
 
 @app.route("/api/listen/status")
 def api_listen_status():
-    return jsonify({"listening": listener is not None})
+    return jsonify({"listening": listener is not None,
+                    # False while the sound card is gone and capture is retrying.
+                    "capturing": listener is not None and listener.capturing,
+                    "restarts": listener.restarts if listener is not None else 0})
 
 
 @app.route("/api/listen/stop", methods=["POST"])

@@ -33,6 +33,11 @@ END_RATIO = 0.25
 PREROLL_SECONDS = 0.5
 # If set, every segment is also written here as a WAV for offline analysis.
 DUMP_DIR = os.environ.get("ZSIGNAL_DUMP_DIR")
+# When arecord exits on its own (the USB sound card was unplugged or dropped
+# off the bus), wait this long and start it again, until stop() is called.
+# While the card is missing arecord fails at once, so this is also the retry
+# rate until it comes back.
+RESTART_DELAY_SECONDS = 1.0
 
 
 def _pcm16_bytes_to_floats(raw):
@@ -53,33 +58,89 @@ class LiveListener:
     """
 
     def __init__(self, device=None, sample_rate=audio_mod.SAMPLE_RATE, chord_ms=30,
-                 gap_seconds=GAP_SECONDS, chunk_ms=CHUNK_MS):
+                 gap_seconds=GAP_SECONDS, chunk_ms=CHUNK_MS, on_restart=None):
+        """on_restart: optional callable run before each automatic restart of
+        arecord (after the sound card went away). It may return a new ALSA
+        device name to record from, or None to keep the current one.
+        """
         self.device = device
         self.sample_rate = sample_rate
         self.chord_ms = chord_ms
         self.gap_seconds = gap_seconds
         self.chunk_ms = chunk_ms
+        self.on_restart = on_restart
         self.events = queue.Queue()
         # Live diagnostics, readable from other threads: current noise floor and
         # the loudest chunk RMS since the caller last reset peak_level.
         self.noise_floor = None
         self.peak_level = 0.0
+        # False while the capture is down and waiting for the card to return.
+        self.capturing = False
+        self.restarts = 0
+        self._down_since = None
         self._proc = None
+        self._proc_lock = threading.Lock()
         self._thread = None
         self._stop = threading.Event()
 
     def start(self):
         self._stop.clear()
         self._proc = audio_mod.record_stream(device=self.device, sample_rate=self.sample_rate)
-        self._thread = threading.Thread(target=self._run, daemon=True)
+        self.capturing = True
+        self._thread = threading.Thread(target=self._supervise, daemon=True)
         self._thread.start()
 
     def stop(self):
         self._stop.set()
-        if self._proc is not None:
-            self._proc.terminate()
+        with self._proc_lock:
+            if self._proc is not None:
+                self._proc.terminate()
         if self._thread is not None:
             self._thread.join(timeout=2)
+
+    def _supervise(self):
+        """Run capture sessions back to back: whenever arecord exits without
+        stop() having been called, start a new one."""
+        while True:
+            self._run()
+            with self._proc_lock:
+                proc, self._proc = self._proc, None
+            if proc is not None:
+                proc.kill()
+                proc.wait()
+            if self._stop.is_set():
+                return
+            if self._down_since is None:
+                self.capturing = False
+                self._down_since = time.time()
+                print("zsignal listen: capture stopped (sound card gone?); "
+                      "retrying every %gs" % RESTART_DELAY_SECONDS, flush=True)
+            if self._stop.wait(RESTART_DELAY_SECONDS):
+                return
+            if self.on_restart is not None:
+                try:
+                    device = self.on_restart()
+                    if device:
+                        self.device = device
+                except Exception as e:  # a failed hook must not end listening
+                    print("zsignal listen: on_restart failed: %s" % e, flush=True)
+            proc = audio_mod.record_stream(device=self.device, sample_rate=self.sample_rate)
+            with self._proc_lock:
+                if self._stop.is_set():
+                    proc.kill()
+                    proc.wait()
+                    return
+                self._proc = proc
+            # arecord exits at once if the card is still missing; _run marks
+            # recovery only once it actually delivers audio.
+
+    def _recovered(self):
+        if self._down_since is not None:
+            self.restarts += 1
+            print("zsignal listen: capture restarted after %.0fs"
+                  % (time.time() - self._down_since), flush=True)
+            self._down_since = None
+            self.capturing = True
 
     def _run(self):
         chunk_samples = int(self.sample_rate * self.chunk_ms / 1000.0)
@@ -101,6 +162,7 @@ class LiveListener:
                 raw = stdout.read(bytes_per_chunk)
                 if not raw or len(raw) < 2:
                     break
+                self._recovered()
                 floats = _pcm16_bytes_to_floats(raw)
                 level = _rms(floats)
                 self.noise_floor = noise_floor
